@@ -5,6 +5,7 @@ import { CardSkeleton } from '@/shared/components/Skeleton'
 import { formatCurrency, formatDate } from '@/shared/lib/utils'
 import type { AdminDashboardOverview } from '@/shared/types'
 import { useAdminDashboard } from '../hooks/useAdminReport'
+import { DemoPanel } from '../components/DemoPanel'
 
 export function AdminDashboard() {
   const { data, isLoading } = useAdminDashboard()
@@ -93,6 +94,7 @@ export function AdminDashboard() {
           </div>
         </section>
       )}
+      <DemoPanel />
     </div>
   )
 }

@@ -27,7 +27,12 @@ class ResendEmailBackend(BaseEmailBackend):
             destinatarios = mensaje.recipients()
             if not destinatarios:
                 continue
-            if settings.RESEND_MODO_DEMO:
+            clave = mensaje.extra_headers.get('X-Pulso-Evento', str(uuid.uuid4()))
+            es_prueba_autorizada = (
+                clave.startswith('demo:')
+                and set(destinatarios).issubset(settings.DEMO_CORREOS_DESTINATARIOS)
+            )
+            if settings.RESEND_MODO_DEMO and not es_prueba_autorizada:
                 destinatarios = [settings.RESEND_DESTINATARIO_DEMO]
             contenido = {
                 'from': mensaje.from_email,
@@ -42,11 +47,10 @@ class ResendEmailBackend(BaseEmailBackend):
                     ).decode('ascii')}
                     for nombre, datos, _ in mensaje.attachments
                 ]
-            clave = mensaje.extra_headers.get('X-Pulso-Evento', str(uuid.uuid4()))
             correo, creado = CorreoPendiente.objects.get_or_create(
                 clave=clave, defaults={'contenido': contenido},
             )
-            if creado and clave.startswith('comprobante:'):
+            if creado and clave.startswith(('comprobante:', 'demo:')):
                 # La cola se confirma junto con el pago; la red se usa después.
                 transaction.on_commit(
                     lambda pk=correo.pk: procesar_correos(identificador=pk, limite=1),

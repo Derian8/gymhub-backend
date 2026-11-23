@@ -356,3 +356,26 @@ vigentes; se corrigió además el reloj de las fixtures de autenticación.
 El envío a destinatarios distintos del buzón demo requiere verificar un dominio
 y desactivar expresamente `RESEND_MODO_DEMO`. La aplicación registra aceptación
 por el proveedor; la entrega de esta prueba se verificó en el panel de Resend.
+
+## Instalación web en el teléfono
+
+PULSO se puede instalar como PWA desde el frontend publicado con HTTPS. No requiere
+migraciones ni endpoints adicionales en Django. La API y la autenticación siguen
+funcionando en línea; el service worker del frontend no almacena sus respuestas.
+Consulta [instalación y verificación PWA](../docs/OPERACION.md#instalación-pwa).
+
+## Demo de presentación
+
+Usar cuentas existentes y configurar `DEMO_HABILITADO=True`,
+`DEMO_CORREOS_CLIENTES=imasisc@ctpplatanares.ed.cr` y
+`DEMO_CORREO_ADMINISTRADOR=dacunar@ctpplatanares.ed.cr`.
+`python manage.py poblar_demo` muestra una vista previa;
+`python manage.py poblar_demo --yes` amplía datos;
+`python manage.py poblar_demo --reiniciar --yes` restaura el estado base.
+La API `GET /api/admin/demo/` informa disponibilidad y destinatarios;
+`POST /api/admin/demo/` requiere `{"confirmacion":"REINICIAR DEMO"}`.
+`POST /api/admin/demo/correo-prueba/` recibe `correo` y
+`confirmacion: "ENVIAR CORREO"`. Los destinatarios personales se configuran mediante
+`DEMO_CORREOS_DESTINATARIOS`, separados de las cuentas de acceso. Se conserva el
+remitente actual. Solo staff, destinatarios de esa lista y cinco solicitudes
+por hora. Responde 202 al encolar: no certifica entrega. Ver [Demo](../docs/DEMO.md).

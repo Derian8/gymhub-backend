@@ -2,7 +2,50 @@
 
 > La fuente principal de operación y soporte es [`RUNBOOK.md`](/mnt/c/dev/proyectos/proyectoappgym/RUNBOOK.md). Este documento conserva detalle técnico complementario.
 
+## Instalación PWA
+
+El manifiesto y los íconos se sirven desde el frontend. Publica la compilación
+de producción y abre su dominio HTTPS habitual; instalar desde otro dominio
+crea una aplicación separada, con su propia sesión. El acceso y **Mi perfil**
+ofrecen un botón cuando Chrome emite la oferta de instalación. Si todavía no
+aparece, usa el menú del navegador. En iPhone usa Safari → **Compartir → Agregar
+a inicio**. La sección se oculta al ejecutar PULSO en modo independiente.
+
+Para verificar localmente, desde `frontend/`:
+
+```bash
+npm run build
+npm run preview -- --host 0.0.0.0 --port 4173
+# En otra terminal, también desde frontend/:
+PLAYWRIGHT_BASE_URL=http://localhost:4173 npm run test:e2e -- e2e/instalacion-pwa.spec.ts
+```
+
+El service worker solo se registra en producción y en un contexto seguro
+(HTTPS o localhost). La IP de tu computadora con HTTP no sirve para verificar
+la instalación desde el teléfono. `npm run dev` no registra el service worker.
+
+Comprobación manual después del despliegue:
+
+1. En DevTools → Application, verifica el manifiesto, los íconos y el service
+   worker; sus recursos deben responder con su contenido, sin redirigir al HTML
+   de la aplicación. El manifiesto usa `display: standalone`.
+2. Abre el dominio en Android e instala. Comprueba el ícono y la apertura en su
+   ventana propia. Repite en Safari de iPhone con **Agregar a inicio**.
+3. Después de una visita en línea y una recarga, activa modo avión y vuelve a
+   abrir PULSO: debe aparecer **Necesitas conexión para continuar**. Recupera
+   internet y pulsa **Volver a intentar**.
+4. Comprueba el acceso, el perfil y el entrenamiento en línea. La instalación
+   no habilita entrenamientos ni escrituras sin conexión.
+
+El service worker solo guarda `sin-conexion.html`. No cachea la aplicación,
+API, autenticación ni archivos privados. No fuerza recargas ni activa versiones
+nuevas durante un entrenamiento; una actualización espera al cierre de las
+pestañas o ventanas controladas. Al cambiar la página sin conexión, incrementa
+la versión de su caché en `frontend/public/sw.js`. Vercel y Nginx sirven el worker
+y el manifiesto con revalidación (`Cache-Control: no-cache`).
+
 ## Requisitos
+
 Para la demo pública en Vercel, consultar
 [Retorno a Vercel y Supabase](RETORNO_VERCEL_SUPABASE.md).
 Usa PostgreSQL para QR y caché compartida (`USE_DB_CACHE=True`), un pool de
@@ -367,3 +410,22 @@ vigentes; se corrigió además el reloj de las fixtures de autenticación.
 El envío a destinatarios distintos del buzón demo requiere verificar un dominio
 y desactivar expresamente `RESEND_MODO_DEMO`. La aplicación registra aceptación
 por el proveedor; la entrega de esta prueba se verificó en el panel de Resend.
+
+## Operación del demo de presentación
+
+Habilitar `DEMO_HABILITADO=True` únicamente en el entorno de demostración.
+`DEMO_CORREOS_CLIENTES=imasisc@ctpplatanares.ed.cr` delimita los clientes que se
+pueden restablecer; `DEMO_CORREO_ADMINISTRADOR=dacunar@ctpplatanares.ed.cr` identifica
+la cuenta existente que será propietaria de las rutinas. Reiniciar el backend al
+cambiar estas variables. No se crean ni reemplazan cuentas mediante esta función.
+Consultar [Demo](DEMO.md) antes de poblar o reiniciar. El reinicio elimina actividad
+de esos clientes y debe utilizarse solo con datos de demostración.
+
+Los correos de prueba requieren `RESEND_HABILITADO=True` y una lista explícita en
+`DEMO_CORREOS_DESTINATARIOS` con los correos personales del grupo, separados por
+comas. Se conserva `DEFAULT_FROM_EMAIL`. Las pruebas explícitas se envían al
+destinatario seleccionado de esa lista; los demás correos conservan la redirección
+de `RESEND_MODO_DEMO` hacia `RESEND_DESTINATARIO_DEMO`. La lista no amplía los permisos
+del proveedor: con `onboarding@resend.dev`, Resend permite únicamente el destinatario
+autorizado en su cuenta. Verificar aceptación en la cola y recepción en el buzón.
+El reinicio y la carga de pagos simulados no envían comprobantes.

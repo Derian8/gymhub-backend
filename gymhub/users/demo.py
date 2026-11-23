@@ -1,0 +1,143 @@
+"""Escenario reproducible para presentar la aplicación con cuentas demo."""
+from django.conf import settings
+from django.db import transaction
+from rest_framework.exceptions import PermissionDenied, ValidationError
+
+from .models import MemberProfile
+
+
+MARCA_RUTINA = '[DEMO] '
+
+
+def perfiles_demo():
+    correos = {correo.strip().lower() for correo in settings.DEMO_CORREOS_CLIENTES}
+    return [
+        perfil for perfil in MemberProfile.objects.select_related('user').order_by('pk')
+        if perfil.user.role == 'member'
+        and not perfil.user.is_staff and not perfil.user.is_superuser
+        and perfil.user.email.lower() in correos
+    ]
+
+
+def administrador_demo():
+    from .models import User
+    administrador = User.objects.filter(
+        email__iexact=settings.DEMO_CORREO_ADMINISTRADOR,
+        is_active=True, is_staff=True,
+    ).first()
+    if administrador is None:
+        raise ValidationError('No existe la cuenta administradora demo activa configurada.')
+    return administrador
+
+
+def poblar_rutinas_demo(administrador):
+    from plans.models import (
+        PlantillaDiaEntrenamiento, PlantillaEjercicio, PlantillaEntrenamiento,
+    )
+
+    rutinas = [
+        ('Fuerza de cuerpo completo', 'muscle_gain', [
+            ('Base de fuerza', [
+                ('Sentadilla a banco', 'legs', 'Bajá con control hasta el banco.', 0),
+                ('Remo con mancuerna', 'back', 'Llevá el codo hacia la cadera sin girar el torso.', 0),
+                ('Flexiones inclinadas', 'chest', 'Usá un banco estable y mantené el cuerpo alineado.', 0),
+            ]),
+            ('Piernas y zona media', [
+                ('Puente de glúteos', 'glutes', 'Elevá la cadera sin arquear la espalda.', 0),
+                ('Zancada asistida', 'legs', 'Usá un apoyo estable y bajá verticalmente.', 0),
+                ('Plancha', 'core', 'Apoyá antebrazos y mantené el abdomen firme.', 30),
+            ]),
+        ]),
+        ('Intervalos y resistencia', 'endurance', [
+            ('Circuito por tiempo', [
+                ('Marcha en el lugar', 'cardio', 'Marchá con pasos suaves y respiración regular.', 30),
+                ('Sentadilla sin peso', 'legs', 'Bajá hasta una profundidad cómoda.', 20),
+                ('Plancha lateral', 'core', 'Apoyá rodillas si necesitás reducir la dificultad.', 15),
+            ]),
+        ]),
+        ('Movilidad y recuperación', 'flexibility', [
+            ('Movilidad suave', [
+                ('Movilidad de hombros', 'shoulders', 'Hacé círculos lentos sin dolor.', 20),
+                ('Movilidad de cadera', 'glutes', 'Mové la cadera con apoyo y sin forzar.', 20),
+                ('Respiración diafragmática', 'core', 'Inhalá suavemente y exhalá con control.', 30),
+            ]),
+        ]),
+        ('Demostración rápida', 'general', [
+            ('Fuerza y reloj en dos minutos', [
+                ('Sentadilla a banco', 'legs', 'Tocá el banco con control antes de subir.', 0),
+                ('Marcha en el lugar', 'cardio', 'Marchá a un ritmo cómodo.', 10),
+            ]),
+        ]),
+    ]
+    for nombre, objetivo, bloques in rutinas:
+        plantilla, _ = PlantillaEntrenamiento.objects.update_or_create(
+            trainer=administrador, nombre=MARCA_RUTINA + nombre,
+            defaults={
+                'descripcion': 'Ejemplo ficticio para demostración. Ajustar con el instructor.',
+                'objetivo': objetivo, 'esta_activa': True, 'es_compartida': True,
+                'disponible_clientes': True, 'modo_ejecucion': 'cycle',
+                'dias_por_semana_sugeridos': len(bloques),
+            },
+        )
+        for orden, (titulo, ejercicios) in enumerate(bloques):
+            dia, _ = PlantillaDiaEntrenamiento.objects.update_or_create(
+                plantilla=plantilla, etiqueta_dia='ABCDEFG'[orden],
+                defaults={'nombre': titulo, 'orden': orden},
+            )
+            for posicion, (ejercicio, grupo, notas, segundos) in enumerate(ejercicios):
+                prescripcion, _ = PlantillaEjercicio.objects.update_or_create(
+                    dia=dia, orden=posicion,
+                    defaults={
+                        'nombre': ejercicio, 'grupo_muscular': grupo,
+                        'tipo_ejercicio': 'timed' if segundos else 'strength',
+                        'series': 2, 'rango_repeticiones': '' if segundos else '8-12',
+                        'duracion_trabajo_segundos': segundos or None,
+                        'descanso_segundos': 5 if nombre == 'Demostración rápida' else 30,
+                        'descanso_entre_ejercicios_segundos': 5,
+                        'notas_tecnicas': notas,
+                    },
+                )
+                prescripcion.full_clean()
+            dia.ejercicios.filter(orden__gte=len(ejercicios)).delete()
+        plantilla.dias.filter(orden__gte=len(bloques)).delete()
+
+
+@transaction.atomic
+def reiniciar_demo():
+    if not settings.DEMO_HABILITADO:
+        raise PermissionDenied('El reinicio demo está deshabilitado en este entorno.')
+    administrador = administrador_demo()
+    # Serializa reinicios simultáneos sin reemplazar cuentas ni credenciales.
+    from .models import User
+    User.objects.select_for_update().get(pk=administrador.pk)
+    perfiles = perfiles_demo()
+    if not perfiles:
+        raise ValidationError('No hay clientes demo existentes para reiniciar.')
+    ids = [perfil.pk for perfil in perfiles]
+    list(MemberProfile.objects.select_for_update().filter(pk__in=ids))
+
+    from alerts.models import InactivityAlert, MemberJustifiedAbsence, Notification
+    from attendance.models import Attendance, TokenAccesoQr
+    from billing.models import (
+        MemberSubscription, PaymentMethod, PaymentSchedule, SeguimientoCobro,
+    )
+    from progress.models import ProgressLog, WorkoutSession
+    from plans.models import TrainingPlan
+    from ai_chat.models import AIChatConversation, AIChatMessage
+    from .management.commands.completar_clientes_demo import Command
+
+    # Primero sesiones (sus ejercicios y días están protegidos por PROTECT).
+    for modelo in (
+        WorkoutSession, TrainingPlan, ProgressLog, Attendance,
+        MemberSubscription, PaymentSchedule, PaymentMethod,
+        InactivityAlert, MemberJustifiedAbsence, AIChatMessage, AIChatConversation,
+    ):
+        modelo.objects.filter(member_id__in=ids).delete()
+    TokenAccesoQr.objects.filter(cliente_id__in=ids).delete()
+    SeguimientoCobro.objects.filter(cliente_id__in=ids).delete()
+    Notification.objects.filter(user_id__in=[perfil.user_id for perfil in perfiles]).delete()
+    comando = Command()
+    for indice, perfil in enumerate(perfiles):
+        comando.completar(perfil, administrador, indice % 2)
+    poblar_rutinas_demo(administrador)
+    return [perfil.user.email for perfil in perfiles]

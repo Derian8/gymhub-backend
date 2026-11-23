@@ -1,0 +1,36 @@
+"""Completa el demo existente; el reinicio es explícito y opcional."""
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+
+from users.demo import administrador_demo, perfiles_demo, poblar_rutinas_demo, reiniciar_demo
+from users.management.commands.completar_clientes_demo import Command as CargaBase
+
+
+class Command(BaseCommand):
+    help = 'Amplía los datos demo existentes. --reiniciar vuelve al estado base.'
+
+    def add_arguments(self, parser):
+        parser.add_argument('--yes', action='store_true')
+        parser.add_argument('--reiniciar', action='store_true')
+
+    @transaction.atomic
+    def handle(self, *args, **options):
+        if not settings.DEMO_HABILITADO:
+            raise CommandError('Configurá DEMO_HABILITADO=True en el entorno demo.')
+        perfiles = perfiles_demo()
+        if not perfiles:
+            raise CommandError('No hay clientes demo. Revisá DEMO_CORREOS_CLIENTES y las cuentas existentes.')
+        for perfil in perfiles:
+            self.stdout.write(perfil.user.email)
+        if not options['yes']:
+            self.stdout.write('Vista previa: no se modificó nada. Usá --yes para aplicar.')
+            return
+        administrador = administrador_demo()
+        if options['reiniciar']:
+            reiniciar_demo()
+        else:
+            for indice, perfil in enumerate(perfiles):
+                CargaBase().completar(perfil, administrador, indice % 2)
+            poblar_rutinas_demo(administrador)
+        self.stdout.write(self.style.SUCCESS('Demo preparado con rutinas y datos de ejemplo.'))

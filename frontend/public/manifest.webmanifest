@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "PULSO — El ritmo de tu gimnasio",
+  "short_name": "PULSO",
+  "description": "Entrenamiento, comunidad y progreso en tu gimnasio.",
+  "lang": "es",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0a0a0a",
+  "theme_color": "#d90018",
+  "icons": [
+    { "src": "/marca/pulso-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/marca/pulso-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/marca/pulso-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

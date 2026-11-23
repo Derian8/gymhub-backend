@@ -279,7 +279,7 @@ def calcular_vigencia_pago(cobro, hoy=None):
 
 @transaction.atomic
 def mark_payment_paid(record, reference='', notes='', method='cash', recorded_by=None,
-                      aplicacion='activar'):
+                      aplicacion='activar', enviar_comprobante=True):
     record = PaymentRecord.objects.select_for_update().get(pk=record.pk)
     record = PaymentRecord.objects.select_related(
         'schedule__subscription', 'schedule__member', 'schedule__plan'
@@ -356,7 +356,8 @@ def mark_payment_paid(record, reference='', notes='', method='cash', recorded_by
         ).update(estado='resuelto', administrador=recorded_by)
 
     from .correos import encolar_comprobante
-    encolar_comprobante(record)
+    if enviar_comprobante:
+        encolar_comprobante(record)
     return record, next_schedule
 
 

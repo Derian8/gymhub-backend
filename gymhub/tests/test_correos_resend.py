@@ -34,6 +34,31 @@ def encolar(clave='prueba:1'):
     return CorreoPendiente.objects.get(clave=clave)
 
 
+@pytest.mark.django_db
+def test_prueba_demo_respeta_lista_personal_sin_cambiar_remitente(settings):
+    settings.DEMO_CORREOS_DESTINATARIOS = ['persona.uno@example.com', 'persona.dos@example.com']
+    for indice, destinatario in enumerate(settings.DEMO_CORREOS_DESTINATARIOS):
+        EmailMessage(
+            subject='Prueba demo', body='Prueba',
+            from_email=settings.DEFAULT_FROM_EMAIL, to=[destinatario],
+            headers={'X-Pulso-Evento': f'demo:prueba-{indice}'},
+        ).send()
+        correo = CorreoPendiente.objects.get(clave=f'demo:prueba-{indice}')
+        assert correo.contenido['to'] == [destinatario]
+        assert correo.contenido['from'] == settings.DEFAULT_FROM_EMAIL
+
+
+@pytest.mark.django_db
+def test_prueba_no_autorizada_conserva_redireccion_demo(settings):
+    settings.DEMO_CORREOS_DESTINATARIOS = ['persona.uno@example.com']
+    EmailMessage(
+        subject='Prueba demo', body='Prueba', to=['ajeno@example.com'],
+        headers={'X-Pulso-Evento': 'demo:no-autorizado'},
+    ).send()
+    correo = CorreoPendiente.objects.get(clave='demo:no-autorizado')
+    assert correo.contenido['to'] == [settings.RESEND_DESTINATARIO_DEMO]
+
+
 def respuesta_correcta(simulador):
     simulador.return_value.__enter__.return_value = io.BytesIO(b'{"id":"correo-resend"}')
 

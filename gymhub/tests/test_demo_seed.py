@@ -45,7 +45,7 @@ def test_prune_demo_users_deletes_only_extra_demo_accounts():
         username='trainer1',
         email='trainer1@gymhub.com',
         password='trainer123!',
-        role='trainer',
+        role='admin',
     )
     member1 = User.objects.create_user(
         username='member1',
@@ -57,7 +57,7 @@ def test_prune_demo_users_deletes_only_extra_demo_accounts():
         username='trainer2',
         email='trainer2@gymhub.com',
         password='trainer123!',
-        role='trainer',
+        role='admin',
     )
     member2 = User.objects.create_user(
         username='member2',
@@ -122,7 +122,7 @@ def test_restablecer_demo_preserves_real_and_superusers_and_is_idempotent():
         username='trainer9',
         email='trainer9@gymhub.com',
         password='Temporal#2026!',
-        role='trainer',
+        role='admin',
     )
     User.objects.create_user(
         username='member37',

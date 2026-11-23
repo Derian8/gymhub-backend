@@ -47,6 +47,8 @@ class Command(BaseCommand):
             self._seed_workout_sessions(members, training_plans)
             self._seed_inactivity_alerts(members, trainers)
             self._seed_notifications(members, trainers)
+            from users.demo import poblar_rutinas_demo
+            poblar_rutinas_demo(trainers[0])
 
         self.stdout.write(self.style.SUCCESS('seed_data completado exitosamente.'))
 
@@ -365,14 +367,19 @@ class Command(BaseCommand):
                         continue
 
                     session_date = timezone.now() - timedelta(days=days_ago)
-                    session = WorkoutSession.objects.create(
+                    session, creada = WorkoutSession.objects.get_or_create(
                         member=member,
                         workout_day=workout_day,
-                        started_at=session_date,
-                        completed_at=session_date + timedelta(hours=1),
-                        is_completed=True,
-                        overall_feeling=4,
+                        trainer_notes=f'[DEMO] Historial semana {week}, bloque {day_idx}',
+                        defaults={
+                            'completed_at': session_date + timedelta(hours=1),
+                            'is_completed': True,
+                            'overall_feeling': 4,
+                        },
                     )
+                    if not creada:
+                        continue
+                    WorkoutSession.objects.filter(pk=session.pk).update(started_at=session_date)
                     sessions_created += 1
 
                     # Crear ExerciseLogs con progresión +2.5kg/semana

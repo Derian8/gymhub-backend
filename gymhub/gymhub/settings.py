@@ -13,6 +13,17 @@ environ.Env.read_env(BASE_DIR / '.env')
 
 SECRET_KEY = env('DJANGO_SECRET_KEY')
 DEBUG = env.bool('DEBUG', default=False)
+DEMO_HABILITADO = env.bool('DEMO_HABILITADO', default=False)
+DEMO_CORREOS_CLIENTES = env.list(
+    'DEMO_CORREOS_CLIENTES', default=['imasisc@ctpplatanares.ed.cr'],
+)
+DEMO_CORREO_ADMINISTRADOR = env(
+    'DEMO_CORREO_ADMINISTRADOR', default='dacunar@ctpplatanares.ed.cr',
+)
+DEMO_CORREOS_DESTINATARIOS = env.list(
+    'DEMO_CORREOS_DESTINATARIOS',
+    default=['imasisc@ctpplatanares.ed.cr', 'dacunar@ctpplatanares.ed.cr'],
+)
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['localhost', '127.0.0.1', 'backend'])
 USE_X_FORWARDED_HOST = env.bool('USE_X_FORWARDED_HOST', default=False)
 

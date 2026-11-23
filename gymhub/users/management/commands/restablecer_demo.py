@@ -94,10 +94,28 @@ class Command(BaseCommand):
             deleted_count = 0
             deleted_by_model = {}
             if candidate_ids:
+                from plans.models import TrainingPlan
+                from progress.models import WorkoutSession
+
+                if TrainingPlan.objects.filter(
+                    trainer_id__in=candidate_ids,
+                ).exclude(member__user_id__in=candidate_ids).exists():
+                    raise CommandError(
+                        'Una cuenta demo administra planes de clientes reales; '
+                        'no se modificó nada.'
+                    )
+                # Los registros técnicos protegen sus ejercicios y días.
+                # Borrar primero las sesiones propias evita fallos al repetir.
+                cantidad_sesiones, modelos_sesiones = WorkoutSession.objects.filter(
+                    member__user_id__in=candidate_ids,
+                ).delete()
                 deleted_count, deleted_by_model = User.objects.filter(
                     id__in=candidate_ids,
                     is_superuser=False,
                 ).delete()
+                deleted_count += cantidad_sesiones
+                for modelo, cantidad in modelos_sesiones.items():
+                    deleted_by_model[modelo] = deleted_by_model.get(modelo, 0) + cantidad
 
             call_command(
                 'seed_data',

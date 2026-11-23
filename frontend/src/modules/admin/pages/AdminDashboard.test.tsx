@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '@/test/utils'
 import { AdminDashboard } from './AdminDashboard'
 
+vi.mock('../components/DemoPanel', () => ({ DemoPanel: () => null }))
+
 vi.mock('../hooks/useAdminReport', () => ({
   useAdminDashboard: () => ({
     isLoading: false,

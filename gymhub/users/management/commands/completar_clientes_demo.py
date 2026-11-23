@@ -75,6 +75,8 @@ class Command(BaseCommand):
             for indice, usuario in enumerate(conservados):
                 perfil, _ = MemberProfile.objects.get_or_create(user=usuario)
                 self.completar(perfil, perfil.trainer_asignado or administrador, indice)
+            from users.demo import poblar_rutinas_demo
+            poblar_rutinas_demo(administrador)
             User.objects.filter(pk__in=eliminados, role='member', is_staff=False,
                                 is_superuser=False).delete()
             if protegidos != list(User.objects.exclude(pk__in=ids).order_by('pk').values()):
@@ -95,6 +97,7 @@ class Command(BaseCommand):
         from nutrition.models import NutritionGuideline, NutritionProfile, PlanNutritionLink
         from plans.models import Exercise, TrainingPlan, WorkoutDay
         from progress.models import ExerciseLog, ProgressLog, WorkoutSession
+        from attendance.models import Attendance
 
         hoy = timezone.localdate()
         perfil.phone = f'+506 0000-000{indice + 1}'
@@ -129,7 +132,7 @@ class Command(BaseCommand):
                 level='beginner' if indice == 0 else 'intermediate', status='active',
                 is_active=True, publicado_en=timezone.now(), publicado_por=entrenador,
                 notes='Ejemplo ficticio. Calentá 5 minutos y revisá la técnica con tu instructor. '
-                      'Iniciá la rutina y marcá cada ejercicio como Realizado u Omitir. '
+                      'Confirmá cada serie de fuerza y seguí el reloj en ejercicios por tiempo. '
                       'Descansá entre series y dejá un día de recuperación entre rutinas.',
             ),
         )
@@ -144,7 +147,7 @@ class Command(BaseCommand):
                 ('Zancada asistida', 'legs', 'Usá un apoyo estable y bajá verticalmente.'),
                 ('Jalón al pecho', 'back', 'Llevá la barra hacia el pecho sin balancear el tronco.'),
                 ('Press de hombros', 'shoulders', 'Empujá hacia arriba con el abdomen firme.'),
-                ('Dead bug', 'core', 'Extendé brazo y pierna opuestos sin despegar la espalda.'),
+                ('Plancha', 'core', 'Apoyá antebrazos y mantené el cuerpo alineado sin arquear la espalda.'),
             ]),
             ('Cuerpo completo C', [
                 ('Peso muerto con mancuernas', 'legs', 'Llevá la cadera atrás con la espalda neutra.'),
@@ -167,7 +170,10 @@ class Command(BaseCommand):
                 Exercise.objects.update_or_create(
                     workout_day=dia, order=posicion, defaults=dict(
                         name=nombre_ejercicio, muscle_group=grupo, sets=2 if indice == 0 else 3,
-                        reps_range='10-12' if indice == 0 else '8-12',
+                        exercise_type='timed' if nombre_ejercicio == 'Plancha' else 'strength',
+                        reps_range='' if nombre_ejercicio == 'Plancha' else ('10-12' if indice == 0 else '8-12'),
+                        duracion_trabajo_segundos=20 if nombre_ejercicio == 'Plancha' else None,
+                        descanso_entre_ejercicios_segundos=15,
                         rest_seconds=60 if indice == 0 else 90, technique_notes=tecnica,
                     ),
                 )
@@ -212,9 +218,17 @@ class Command(BaseCommand):
             _, pago = create_pending_charge(suscripcion, hoy)
             mark_payment_paid(pago, reference=f'DEMO-SIMULADO-{perfil.pk}-{hoy}',
                               notes='Pago ficticio de demostración. No se realizó ningún cobro.',
-                              method='other')
+                              method='other', enviar_comprobante=False)
         for orden in range(2):
             momento = timezone.now() - timedelta(days=6 - orden * 4)
+            asistencia, _ = Attendance.objects.get_or_create(
+                member=perfil, attendance_date=timezone.localdate(momento),
+                defaults={
+                    'check_in_time': momento,
+                    'check_out_time': momento + timedelta(minutes=35),
+                    'notes': f'{MARCA} Asistencia ficticia',
+                },
+            )
             ProgressLog.objects.get_or_create(
                 member=perfil, notes=f'{MARCA} Medición ficticia {orden + 1}',
                 defaults=dict(recorded_at=momento, weight_kg=65 + indice * 10 + orden * .2,
@@ -222,7 +236,8 @@ class Command(BaseCommand):
             )
             sesion, creada = WorkoutSession.objects.get_or_create(
                 member=perfil, workout_day=dias[orden], trainer_notes=f'{MARCA} Sesión ficticia',
-                defaults=dict(is_completed=True, completed_at=momento + timedelta(minutes=35),
+                defaults=dict(is_completed=True, attendance=asistencia,
+                              completed_at=momento + timedelta(minutes=35),
                               overall_feeling=4),
             )
             if creada:
@@ -231,5 +246,8 @@ class Command(BaseCommand):
                     ExerciseLog.objects.create(
                         session=sesion, exercise=ejercicio,
                         estado='omitido' if posicion == 3 and orden == 0 else 'realizado',
+                        sets_completed=0 if posicion == 3 and orden == 0 else ejercicio.sets,
+                        reps_completed=0 if ejercicio.exercise_type == 'timed' or (posicion == 3 and orden == 0) else 10,
+                        rpe=None if posicion == 3 and orden == 0 else 6,
                         notes='Registro ficticio demo',
                     )

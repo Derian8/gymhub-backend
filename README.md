@@ -24,6 +24,22 @@ Supabase. El QR se comparte mediante PostgreSQL y no requiere Redis.
 - Base de datos: Supabase PostgreSQL.
 
 ## Arranque rápido
+### Instalar PULSO en el teléfono
+
+El frontend incluye un manifiesto PWA y los íconos de PULSO. Tras publicar esta
+versión, abre el dominio HTTPS habitual desde el teléfono. En el acceso o en
+**Mi perfil** aparecerá **Instalar aplicación** cuando el navegador lo permita.
+En Android también puedes usar el menú de Chrome → **Instalar aplicación**;
+en iPhone, Safari → **Compartir → Agregar a inicio**.
+
+La aplicación instalada requiere internet. El service worker solo conserva una
+página pública que explica cómo volver a conectarse; no almacena rutinas,
+asistencias, pagos ni respuestas de autenticación. La instalación no requiere
+cambios en Django. Consulta [la verificación PWA](docs/OPERACION.md#instalación-pwa)
+para probar la compilación de producción y las actualizaciones.
+
+### Iniciar el entorno
+
 El carnet usa un QR fijo por cliente, almacenado en `credenciales_acceso_qr`.
 Cada lectura valida la membresía y reutiliza la asistencia del día si ya existe.
 Administración puede invalidar sus copias con **Regenerar QR** en la ficha del cliente.
@@ -280,3 +296,18 @@ vigentes; se corrigió además el reloj de las fixtures de autenticación.
 El envío a destinatarios distintos del buzón demo requiere verificar un dominio
 y desactivar expresamente `RESEND_MODO_DEMO`. La aplicación registra aceptación
 por el proveedor; la entrega de esta prueba se verificó en el panel de Resend.
+
+## Demo de presentación
+
+Para las cuentas existentes `imasisc@ctpplatanares.ed.cr` (cliente) y
+`dacunar@ctpplatanares.ed.cr` (administración), configurar `DEMO_HABILITADO=True`,
+`DEMO_CORREOS_CLIENTES=imasisc@ctpplatanares.ed.cr` y
+`DEMO_CORREO_ADMINISTRADOR=dacunar@ctpplatanares.ed.cr` en el entorno del backend.
+Para las pruebas de correo, `DEMO_CORREOS_DESTINATARIOS` contiene ambas direcciones;
+se conserva el remitente actual.
+Reiniciar el backend después de cambiar la configuración.
+Desde `gymhub`, `python manage.py poblar_demo` muestra la selección;
+`python manage.py poblar_demo --yes` completa los ejemplos.
+El panel Inicio de administración permite **Reiniciar demo** con confirmación escrita.
+Conserva cuentas, contraseñas y credenciales QR; restaura actividad y ejemplos solo
+de los clientes configurados. Ver alcance y recorrido en [Demo](docs/DEMO.md).
