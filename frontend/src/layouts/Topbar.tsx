@@ -6,6 +6,7 @@ import type { PerfilUsuario } from '@/shared/types'
 import { cn } from '@/shared/lib/utils'
 import { BrandMark, BrandWordmark, SymbolFrame } from '@/shared/components/Brand'
 import { ThemeToggle } from '@/shared/components/ThemeToggle'
+import { PantallaCompleta } from '@/shared/components/PantallaCompleta'
 
 interface TopbarProps {
   onMenuClick: () => void
@@ -89,6 +90,7 @@ export function Topbar({ onMenuClick, sidebarCollapsed }: TopbarProps) {
             </select>
           </label>
         )}
+        <PantallaCompleta />
         <SymbolFrame size="sm" className="rounded-xl text-neutral-600 dark:text-neutral-400">
           <ThemeToggle />
         </SymbolFrame>
