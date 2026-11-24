@@ -6,27 +6,37 @@ interface EventoInstalacion extends Event {
 }
 
 let eventoPendiente: EventoInstalacion | null = null
+let instalacionConfirmada = false
+const modoAplicacion = window.matchMedia?.('(display-mode: standalone)')
 const suscriptores = new Set<() => void>()
 const avisar = () => suscriptores.forEach((suscriptor) => suscriptor())
 
 // Se escucha antes de montar React para conservar el evento al cambiar de página.
 window.addEventListener('beforeinstallprompt', (evento) => {
   evento.preventDefault()
+  instalacionConfirmada = false
   eventoPendiente = evento as EventoInstalacion
   avisar()
 })
 window.addEventListener('appinstalled', () => {
+  instalacionConfirmada = true
   eventoPendiente = null
   avisar()
 })
 
-export function useInstalacionDisponible() {
+modoAplicacion?.addEventListener('change', avisar)
+
+export function useEstadoInstalacion() {
   return useSyncExternalStore(
     (suscriptor) => {
       suscriptores.add(suscriptor)
       return () => { suscriptores.delete(suscriptor) }
     },
-    () => eventoPendiente !== null,
+    () => {
+      if (instalacionConfirmada || modoAplicacion?.matches
+        || (navigator as Navigator & { standalone?: boolean }).standalone) return 'instalada'
+      return eventoPendiente ? 'disponible' : 'manual'
+    },
   )
 }
 

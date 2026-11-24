@@ -1,5 +1,4 @@
 import { TarjetaMembresiaCliente } from '../components/TarjetaMembresiaCliente'
-import { InstalarAplicacion } from '@/shared/components/InstalarAplicacion'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -73,7 +72,6 @@ export function ProfilePage() {
   return (
     <div data-testid="profile-page" className="page-enter mx-auto max-w-4xl">
       <PageHeader title="Mi Perfil" subtitle="Actualiza tu correo y datos personales sin cambiar tu tipo de cuenta." />
-      <div className="mb-6"><InstalarAplicacion /></div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
         <section className="card flex flex-col items-center gap-3 p-6 text-center">

@@ -212,6 +212,13 @@ agregadas y la pregunta del administrador; evita datos personales en la pregunta
 
 ## Copilot con respaldo OpenRouter
 
+Para el agente administrativo, `GET /api/ai-chat/agente-administracion/` devuelve
+los indicadores y sus casos sin invocar IA. El `POST` usa métricas agregadas ya
+consultadas: en `copilot_hybrid` prioriza OpenRouter gratuito y conserva Copilot
+como respaldo. Consulta los plazos y la caché en
+[Operación](../docs/OPERACION.md#agente-administrativo-e-indicadores).
+El orden descrito a continuación se mantiene para los demás asistentes.
+
 `AI_PROVIDER=copilot_hybrid` activa GitHub Copilot (modelo `auto` compatible
 con Copilot Student), después OpenRouter gratuito y finalmente reglas.
 `COPILOT_GITHUB_TOKEN` es un token privado fine-grained con permiso de cuenta
@@ -269,10 +276,12 @@ recordatorios de pago y los avisos de mora usan una cola persistente en la tabla
    3.000 correos/mes y 100/día. No activar planes de pago.
 2. Crear una API key de envío y guardarla únicamente en el entorno del backend.
 3. Configurar `RESEND_HABILITADO=True`, `RESEND_API_KEY`,
-   `DEFAULT_FROM_EMAIL=PULSO <onboarding@resend.dev>`, `RESEND_MODO_DEMO=True`
-   y `RESEND_DESTINATARIO_DEMO` con el correo de la cuenta Resend. El demo
-   redirige todos los correos a ese buzón, incluidos los comprobantes: utilizar
-   datos ficticios. Nunca poner claves privadas en variables `VITE_*`.
+   `DEFAULT_FROM_EMAIL=PULSO <avisos@pulsocr.me>`, con el dominio
+   verificado. El backend de Resend aplica este remitente central a pruebas,
+   comprobantes, recordatorios y mora; `SERVER_EMAIL` usa el mismo valor.
+   Si `RESEND_MODO_DEMO=True`, los avisos generales se redirigen a
+   `RESEND_DESTINATARIO_DEMO`; pruebas autorizadas y comprobantes conservan
+   su destinatario. Nunca poner claves privadas en variables `VITE_*`.
 4. Aplicar `python manage.py migrate` y reiniciar/desplegar el backend.
 5. Confirmar un pago demo y comprobar el PDF adjunto y el registro de Resend.
    La aceptación del proveedor no demuestra entrega al buzón.
@@ -372,10 +381,81 @@ Usar cuentas existentes y configurar `DEMO_HABILITADO=True`,
 `python manage.py poblar_demo` muestra una vista previa;
 `python manage.py poblar_demo --yes` amplía datos;
 `python manage.py poblar_demo --reiniciar --yes` restaura el estado base.
+También `python manage.py reiniciar_simulacro --yes`: 100 clientes, 10 atrasados,
+5 inactivos y 85 al día. El principal empieza atrasado con 12 sesiones de tres
+bloques del último mes. El mismo comando permite repetir el flujo QR/pago/asistencia.
 La API `GET /api/admin/demo/` informa disponibilidad y destinatarios;
-`POST /api/admin/demo/` requiere `{"confirmacion":"REINICIAR DEMO"}`.
+`POST /api/admin/demo/` requiere `{"confirmado":true}` después de aceptar el modal.
 `POST /api/admin/demo/correo-prueba/` recibe `correo` y
 `confirmacion: "ENVIAR CORREO"`. Los destinatarios personales se configuran mediante
 `DEMO_CORREOS_DESTINATARIOS`, separados de las cuentas de acceso. Se conserva el
 remitente actual. Solo staff, destinatarios de esa lista y cinco solicitudes
 por hora. Responde 202 al encolar: no certifica entrega. Ver [Demo](../docs/DEMO.md).
+
+El estado inicial del cliente principal conserva el ejemplo recurrente: seis meses
+de antigüedad, 27 mediciones (peso, estatura de 168 cm y composición corporal),
+tres programas de gimnasio finalizados, 84 sesiones, 79 asistencias y 466 registros
+técnicos de series, repeticiones, carga y RPE. Los datos son ficticios y se
+reconstruyen al reiniciar, junto con la rutina activa base y el escenario de cobro.
+La confirmación web es un modal; no solicita escribir frases.
+
+### Contacto por atraso con Resend
+
+La cartera de cobros ofrece **Contactar por atraso** para clientes con cargos
+vencidos. `POST /api/admin/clientes/{id}/contactar-atraso/` exige administración,
+comprueba la deuda y registra un aviso por cliente y día junto con su seguimiento.
+La cola se confirma antes del envío y conserva los reintentos. El estado
+`aceptado` indica aceptación de Resend, sin confirmar entrega en el buzón.
+Las cuentas inactivas, los correos ficticios y los cargos pagados o futuros
+no pueden recibir este aviso. Se conservan las notas anteriores del seguimiento.
+
+Para envíos reales, verificar `avisos.pulsocr.me` en Resend mediante los registros
+DNS que muestra su panel, agregados en Namecheap → Advanced DNS de `pulsocr.me`.
+Después configurar `DEFAULT_FROM_EMAIL=PULSO <avisos@pulsocr.me>`
+y `RESEND_MODO_DEMO=False` en el backend y redesplegar. Hasta entonces el contacto
+solo admite el buzón configurado en `RESEND_DESTINATARIO_DEMO`; nunca redirige
+el aviso de deuda de un cliente hacia otra persona. No transferir el dominio
+principal desde otro equipo de Resend para completar esta configuración.
+
+### Comprobantes al pagador y contactos para regresar
+
+El pago confirmado encola el PDF para el correo registrado del cliente que pagó.
+Los comprobantes conservan ese destinatario incluso en modo demo; si el proveedor
+no permite enviarlo, quedan para revisión y no se redirigen a otra persona.
+La respuesta de registrar el pago incluye `comprobante_correo` con estado y
+destinatario. En el historial, **Enviar correo** permite reenviar el PDF de un
+pago confirmado, una vez al día, sin crear otro pago ni modificar su membresía.
+
+`avisos.pulsocr.me` está verificado en Resend. Para el envío real se utiliza
+`DEFAULT_FROM_EMAIL=PULSO <avisos@pulsocr.me>` y
+`RESEND_MODO_DEMO=False`, junto con `RESEND_HABILITADO=True` y la clave existente.
+
+El asistente administrativo incluye **Contactar clientes para regresar**:
+consulta clientes activos con más de 30 días sin asistencia (o con ingreso hace
+más de 30 días y sin entradas), mostrando teléfono, correo y accesos para llamar,
+abrir WhatsApp, redactar un correo o revisar su ficha. No incluye cuentas dadas
+de baja. Los contactos ficticios se identifican y no permiten llamar o escribir.
+`GET /api/ai-chat/contactos-seguimiento/` exige administración; estos datos de
+contacto no se envían al proveedor de IA.
+
+Validación publicada (23/11/2026): backend y frontend de correos/seguimiento
+publicados desde `/tmp/pulso-correos-seguimiento-20261123`, conservando los
+cambios vigentes del Agente IA, rutinas y modal de reinicio. Se reenvió el
+comprobante del pago confirmado 89 a imasisc; Resend confirmó entrega con el
+PDF `comprobante-89.pdf`, sin registrar otro pago. Evidencia en el panel:
+https://resend.com/emails/01a20a29-da5a-742e-ba46-825d9536ae55.
+
+Los correos transaccionales usan diseño HTML con la identidad de PULSO y una
+alternativa de texto. Los comprobantes destacan el monto en colones con formato
+costarricense (por ejemplo, ₡20 000,00), estado, fecha, medio de pago y número de
+recibo; el PDF continúa adjunto. Todos los envíos salen de
+`PULSO <avisos@pulsocr.me>`, con el dominio principal verificado en Resend.
+Los mensajes de cola que nunca se intentaron adoptan el remitente actual; si ya
+se intentaron con un remitente distinto, requieren revisión para conservar la
+idempotencia del proveedor. No se modifican los correos ya aceptados.
+
+Se verificó la entrega del nuevo comprobante HTML a imasisc, con remitente
+`PULSO <avisos@pulsocr.me>`, monto `₡20 000,00` y PDF adjunto, utilizando un pago
+ya registrado. Resend confirmó entrega:
+https://resend.com/emails/01a20a44-688c-748a-84ef-4abe2798ad0f.
+La plantilla se comprobó a 390 y 760 píxeles sin desbordamiento horizontal.

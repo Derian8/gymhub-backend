@@ -60,7 +60,7 @@ async def ejecutar(cuerpo):
                 enable_skills=False,
                 enable_host_git_operations=False,
             )
-            respuesta = await sesion.send_and_wait(cuerpo['prompt'], timeout=30)
+            respuesta = await sesion.send_and_wait(cuerpo['prompt'], timeout=cuerpo.get('plazo_segundos', 30))
             texto = respuesta.data.content if respuesta else ''
             if not texto or (herramientas and not consultados):
                 raise ValueError('Respuesta sin hechos consultados.')

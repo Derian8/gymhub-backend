@@ -3,12 +3,13 @@ import { expect, test } from '@playwright/test'
 // Ejecutar sobre npm run build + npm run preview; el SW no se registra en modo dev.
 test('publica manifiesto e iconos y ofrece una página sin conexión sin cachear datos', async ({ page, context }) => {
   await page.goto('/login')
-  await expect(page.getByRole('region', { name: 'Instalar PULSO' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Instalar Pulso' })).toHaveCount(0)
+  await expect(page).toHaveTitle('Pulso')
   const manifiesto = await page.evaluate(async () => {
     const enlace = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')!
     return (await fetch(enlace.href)).json()
   })
-  expect(manifiesto).toMatchObject({ short_name: 'PULSO', display: 'standalone', start_url: '/', scope: '/' })
+  expect(manifiesto).toMatchObject({ name: 'Pulso', short_name: 'Pulso', display: 'standalone', start_url: '/', scope: '/' })
   for (const icono of manifiesto.icons) {
     const dimensiones = await page.evaluate(async (src: string) => {
       const imagen = new Image()

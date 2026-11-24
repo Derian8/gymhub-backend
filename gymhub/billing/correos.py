@@ -9,13 +9,15 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from django.conf import settings
-from django.core.mail import EmailMessage
+from django.core.mail import EmailMultiAlternatives
 from django.core.mail.backends.base import BaseEmailBackend
 from django.db import connection, transaction
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.html import strip_tags
 
 from .models import CorreoPendiente
+from .diseno_correos import monto_crc, renderizar_correo
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +27,10 @@ class ResendEmailBackend(BaseEmailBackend):
         cantidad = 0
         for mensaje in email_messages or []:
             destinatarios = mensaje.recipients()
+            if not settings.RESEND_MODO_DEMO:
+                from users.validators import es_correo_demostracion
+
+                destinatarios = [correo for correo in destinatarios if not es_correo_demostracion(correo)]
             if not destinatarios:
                 continue
             clave = mensaje.extra_headers.get('X-Pulso-Evento', str(uuid.uuid4()))
@@ -32,14 +38,21 @@ class ResendEmailBackend(BaseEmailBackend):
                 clave.startswith('demo:')
                 and set(destinatarios).issubset(settings.DEMO_CORREOS_DESTINATARIOS)
             )
-            if settings.RESEND_MODO_DEMO and not es_prueba_autorizada:
+            if (settings.RESEND_MODO_DEMO and not es_prueba_autorizada
+                    and not clave.startswith('comprobante:')):
                 destinatarios = [settings.RESEND_DESTINATARIO_DEMO]
             contenido = {
-                'from': mensaje.from_email,
+                'from': settings.DEFAULT_FROM_EMAIL,
                 'to': destinatarios,
                 'subject': mensaje.subject,
                 'text': mensaje.body,
             }
+            if mensaje.content_subtype == 'html':
+                contenido['html'] = mensaje.body
+                contenido['text'] = strip_tags(mensaje.body)
+            else:
+                alternativas = [contenido_html for contenido_html, tipo in getattr(mensaje, 'alternatives', []) if tipo == 'text/html']
+                contenido['html'] = alternativas[-1] if alternativas else renderizar_correo(mensaje.subject, mensaje.body)
             if mensaje.attachments:
                 contenido['attachments'] = [
                     {'filename': nombre, 'content': base64.b64encode(
@@ -60,23 +73,64 @@ class ResendEmailBackend(BaseEmailBackend):
         return cantidad
 
 
-def encolar_comprobante(pago):
+def encolar_comprobante(pago, *, reenviar=False):
     if not settings.RESEND_HABILITADO:
         return
     from .comprobantes import generar_comprobante
 
     usuario = pago.schedule.member.user
-    mensaje = EmailMessage(
+    from users.validators import es_correo_demostracion
+
+    if es_correo_demostracion(usuario.email):
+        return
+    from users.simulacro import DOMINIO_SIMULACRO, GRUPO_SIMULACRO
+    if (usuario.email.endswith(f'@{DOMINIO_SIMULACRO}')
+            and usuario.groups.filter(name=GRUPO_SIMULACRO).exists()):
+        return
+    clave = f'comprobante:{pago.pk}'
+    if reenviar:
+        clave += f':reenvio:{timezone.localdate().isoformat()}'
+    mensaje = EmailMultiAlternatives(
         subject='Comprobante de pago — PULSO',
         body=(f'Hola {usuario.get_full_name() or usuario.email},\n\n'
-              f'Confirmamos tu pago de CRC {pago.amount}. '
+              f'Confirmamos tu pago de {monto_crc(pago.amount)}. '
               'Adjuntamos tu comprobante interno.\n\nGracias por entrenar con PULSO.'),
         from_email=settings.DEFAULT_FROM_EMAIL,
         to=[usuario.email],
-        headers={'X-Pulso-Evento': f'comprobante:{pago.pk}'},
+        headers={'X-Pulso-Evento': clave},
     )
+    fecha = timezone.localtime(pago.paid_at).strftime('%d/%m/%Y · %H:%M') if pago.paid_at else 'No indicada'
+    numero = f'REC-{pago.receipt_issued_at:%Y%m%d}-{pago.pk}' if pago.receipt_issued_at else str(pago.pk)
+    medios = {
+        'cash': 'Efectivo', 'sinpe': 'SINPE Móvil', 'transfer': 'Transferencia',
+        'card': 'Tarjeta', 'other': 'Otro',
+    }
+    mensaje.attach_alternative(renderizar_correo(
+        mensaje.subject, mensaje.body,
+        titulo='Todo listo. Pago recibido.', etiqueta='COMPROBANTE DE PAGO',
+        preencabezado=f'Confirmamos tu pago de {monto_crc(pago.amount)}. Tu comprobante está adjunto.',
+        parrafos=[f'Hola {usuario.get_full_name() or usuario.email},',
+                  'Registramos tu pago. Aquí tienes los detalles y tu comprobante para que lo guardes cuando lo necesites.'],
+        monto=monto_crc(pago.amount), estado='Pago confirmado', es_comprobante=True,
+        detalles=[('Membresía', pago.schedule.resolved_membership_name or 'Membresía'),
+                  ('Fecha', fecha), ('Medio de pago', medios.get(pago.metodo_registrado, 'No indicado')),
+                  ('Comprobante', numero)],
+        nota_adjunta=f'Tu archivo comprobante-{pago.pk}.pdf está adjunto a este correo.',
+    ), 'text/html')
     mensaje.attach(f'comprobante-{pago.pk}.pdf', generar_comprobante(pago), 'application/pdf')
     mensaje.send()
+    return clave
+
+
+def estado_comprobante(pago, clave=None):
+    """Estado del aviso del pagador, sin confundir aceptación con entrega."""
+    destinatario = pago.schedule.member.user.email
+    correo = CorreoPendiente.objects.filter(clave=clave or f'comprobante:{pago.pk}').first()
+    if correo is None:
+        return {'estado': 'no_encolado', 'destinatario': destinatario}
+    if correo.contenido.get('to') != [destinatario]:
+        return {'estado': 'destinatario_demo', 'destinatario': destinatario}
+    return {'estado': correo.estado, 'destinatario': destinatario}
 
 
 @transaction.atomic
@@ -102,12 +156,28 @@ def _reservar_correo(identificador=None):
         correo = consulta.first()
         if correo is None:
             return None
+        if correo.contenido.get('from') != settings.DEFAULT_FROM_EMAIL:
+            if correo.intentos:
+                correo.estado = 'revisar'
+                correo.ultimo_error = 'Remitente anterior; revisar antes de crear un nuevo envío.'
+                correo.save()
+                continue
+            correo.contenido = {**correo.contenido, 'from': settings.DEFAULT_FROM_EMAIL}
+        if not correo.intentos and not correo.contenido.get('html'):
+            correo.contenido['html'] = renderizar_correo(
+                correo.contenido.get('subject', 'Aviso de PULSO'), correo.contenido.get('text', ''),
+            )
         if correo.primer_intento and ahora - correo.primer_intento >= timedelta(hours=23):
             correo.estado = 'revisar'
             correo.ultimo_error = 'Ventana de idempotencia agotada; revisar en Resend.'
             correo.save()
             continue
-        if settings.RESEND_MODO_DEMO and correo.contenido['to'] != [
+        es_prueba_autorizada = (
+            correo.clave.startswith('demo:')
+            and bool(correo.contenido['to'])
+            and set(correo.contenido['to']).issubset(settings.DEMO_CORREOS_DESTINATARIOS)
+        )
+        if settings.RESEND_MODO_DEMO and not es_prueba_autorizada and correo.contenido['to'] != [
             settings.RESEND_DESTINATARIO_DEMO,
         ]:
             correo.estado = 'revisar'

@@ -35,6 +35,22 @@ def encolar(clave='prueba:1'):
 
 
 @pytest.mark.django_db
+def test_todos_los_avisos_usan_el_remitente_central(settings):
+    settings.DEFAULT_FROM_EMAIL = 'PULSO <notificaciones@avisos.pulsocr.me>'
+    for clave in [
+        'demo:remitente', 'comprobante:remitente',
+        'recordatorio:remitente', 'mora:remitente',
+    ]:
+        EmailMessage(
+            subject='Aviso PULSO', body='Aviso de prueba',
+            from_email='Anterior <onboarding@resend.dev>', to=['demo@example.com'],
+            headers={'X-Pulso-Evento': clave},
+        ).send()
+        correo = CorreoPendiente.objects.get(clave=clave)
+        assert correo.contenido['from'] == settings.DEFAULT_FROM_EMAIL
+
+
+@pytest.mark.django_db
 def test_prueba_demo_respeta_lista_personal_sin_cambiar_remitente(settings):
     settings.DEMO_CORREOS_DESTINATARIOS = ['persona.uno@example.com', 'persona.dos@example.com']
     for indice, destinatario in enumerate(settings.DEMO_CORREOS_DESTINATARIOS):
@@ -46,6 +62,19 @@ def test_prueba_demo_respeta_lista_personal_sin_cambiar_remitente(settings):
         correo = CorreoPendiente.objects.get(clave=f'demo:prueba-{indice}')
         assert correo.contenido['to'] == [destinatario]
         assert correo.contenido['from'] == settings.DEFAULT_FROM_EMAIL
+
+
+@pytest.mark.django_db
+def test_procesa_prueba_personal_autorizada_sin_redireccion(settings):
+    settings.DEMO_CORREOS_DESTINATARIOS = ['persona.uno@example.com']
+    EmailMessage(
+        subject='Prueba', body='Prueba', to=['persona.uno@example.com'],
+        headers={'X-Pulso-Evento': 'demo:personal-autorizado'},
+    ).send()
+    with patch('billing.correos.urlopen') as solicitud:
+        respuesta_correcta(solicitud)
+        assert procesar_correos(limite=1)['aceptados'] == 1
+        assert json.loads(solicitud.call_args.args[0].data)['to'] == ['persona.uno@example.com']
 
 
 @pytest.mark.django_db
@@ -219,8 +248,9 @@ def test_rollback_descarta_cola_y_callback(django_capture_on_commit_callbacks):
 
 @pytest.mark.django_db
 def test_pago_encola_pdf_una_vez_y_envia_tras_commit(
-    member_profile, membership_plan, django_capture_on_commit_callbacks,
+    member_profile, membership_plan, django_capture_on_commit_callbacks, settings,
 ):
+    settings.RESEND_MODO_DEMO = False
     calendario = PaymentSchedule.objects.create(
         member=member_profile, plan=membership_plan, due_date=timezone.localdate(),
     )
@@ -234,15 +264,16 @@ def test_pago_encola_pdf_una_vez_y_envia_tras_commit(
             correo = CorreoPendiente.objects.get(clave=f'comprobante:{pago.pk}')
             adjunto = correo.contenido['attachments'][0]
             assert base64.b64decode(adjunto['content']).startswith(b'%PDF-')
-            assert correo.contenido['to'] == ['demo@example.com']
+            assert correo.contenido['to'] == [member_profile.user.email]
         assert solicitud.call_count == 1
     assert CorreoPendiente.objects.count() == 1
 
 
 @pytest.mark.django_db
 def test_pago_permanece_confirmado_si_resend_falla(
-    member_profile, membership_plan, django_capture_on_commit_callbacks,
+    member_profile, membership_plan, django_capture_on_commit_callbacks, settings,
 ):
+    settings.RESEND_MODO_DEMO = False
     calendario = PaymentSchedule.objects.create(
         member=member_profile, plan=membership_plan, due_date=timezone.localdate(),
     )

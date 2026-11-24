@@ -28,11 +28,14 @@ class DemoView(APIView):
             'clientes': [perfil.user.email for perfil in perfiles_demo()]
             if settings.DEMO_HABILITADO else [],
             'correos_prueba': destinos,
+            **({'cliente_principal': settings.DEMO_CORREOS_CLIENTES[0], 'escenario': {
+                'total': 100, 'atrasados': 10, 'inactivos': 5, 'al_dia': 85,
+            }} if settings.DEMO_HABILITADO and settings.DEMO_CORREOS_CLIENTES else {}),
         })
 
     def post(self, request):
-        if request.data.get('confirmacion') != 'REINICIAR DEMO':
-            raise ValidationError({'confirmacion': 'Escribí REINICIAR DEMO para confirmar.'})
+        if request.data.get('confirmado') is not True:
+            raise ValidationError({'confirmado': 'Confirmá el reinicio del demo.'})
         try:
             with transaction.atomic():
                 correos = reiniciar_demo()

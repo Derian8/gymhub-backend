@@ -16,14 +16,14 @@ const CUENTAS_DEMO = [
   {
     nombre: 'Administrador',
     descripcion: 'Gestiona clientes, cobros, rutinas y asistencia.',
-    correo: 'admin@gymhub.com',
+    correo: 'dacunar@ctpplatanares.ed.cr',
     contrasena: 'PulsoAdmin2026!',
     icono: ShieldCheck,
   },
   {
     nombre: 'Cliente',
     descripcion: 'Consulta tu rutina, progreso y estado de membresía.',
-    correo: 'member1@gymhub.com',
+    correo: 'imasisc@ctpplatanares.ed.cr',
     contrasena: 'PulsoCliente2026!',
     icono: UserRound,
   },

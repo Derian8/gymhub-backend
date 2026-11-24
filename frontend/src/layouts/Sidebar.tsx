@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Users, Dumbbell,
   CreditCard, User,
   LogOut, ChevronLeft, ChevronRight, Activity,
-  CheckSquare, ClipboardList, BarChart3, ChevronDown,
+  CheckSquare, ClipboardList, BarChart3, ChevronDown, Settings,
 } from 'lucide-react'
 import { cn } from '@/shared/lib/utils'
 import { getResolvedContext, useAuthStore } from '@/shared/store/authStore'
@@ -29,6 +29,7 @@ const adminNav: NavItem[] = [
 ]
 
 const adminMoreNav: NavItem[] = [
+  { label: 'Ajustes', icon: <Settings size={18} />, to: '/ajustes' },
   { label: 'Asistencia', icon: <CheckSquare size={18} />, to: '/attendance' },
   { label: 'Progreso', icon: <Activity size={18} />, to: '/progress' },
   { label: 'Reportes', icon: <BarChart3 size={18} />, to: '/reports' },
@@ -39,6 +40,10 @@ const memberNav: NavItem[] = [
   { label: 'Ejercicios', icon: <Dumbbell size={18} />, to: '/plans/my' },
   { label: 'Historial', icon: <ClipboardList size={18} />, to: '/history' },
   { label: 'Perfil', icon: <User size={18} />, to: '/profile' },
+]
+
+const memberMoreNav: NavItem[] = [
+  { label: 'Ajustes', icon: <Settings size={18} />, to: '/ajustes' },
 ]
 
 interface SidebarProps {
@@ -58,8 +63,8 @@ export function Sidebar({ collapsed, mobileOpen, onToggle, onCloseMobile }: Side
   const navItems = isAdmin
     ? adminNav
     : memberNav.map((item) => item.to === '/plans/my' ? { ...item, disabled: !hasAttendanceToday } : item)
-  const secondaryItems = isAdmin ? adminMoreNav : []
-  const secondaryLabel = isAdmin ? 'Más' : 'Mi seguimiento'
+  const secondaryItems = isAdmin ? adminMoreNav : memberMoreNav
+  const secondaryLabel = 'Más'
   const compact = collapsed && !mobileOpen
 
   return (

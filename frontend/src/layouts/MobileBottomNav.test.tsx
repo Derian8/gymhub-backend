@@ -1,10 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, fireEvent } from '@testing-library/react'
 import { renderWithProviders } from '@/test/utils'
 import { useAuthStore } from '@/shared/store/authStore'
 import { MobileBottomNav } from './MobileBottomNav'
 
 const logoutMock = vi.fn()
+
+vi.mock('@/modules/attendance/hooks/useAttendance', () => ({
+  useMemberAttendanceToday: () => ({ hasCheckedInToday: false }),
+}))
 
 vi.mock('@/modules/auth/hooks/useAuthMutations', () => ({
   useLogoutMutation: () => ({
@@ -45,7 +49,9 @@ describe('MobileBottomNav', () => {
     expect(view.getByTestId('mobile-bottom-nav')).toBeInTheDocument()
     expect(view.getByRole('link', { name: 'Inicio' })).toHaveAttribute('href', '/today')
     expect(view.getByRole('link', { name: 'Perfil' })).toHaveAttribute('href', '/profile')
-    expect(view.queryByRole('button', { name: 'Más opciones' })).not.toBeInTheDocument()
+    expect(view.queryByRole('link', { name: 'Ajustes' })).not.toBeInTheDocument()
+    fireEvent.click(view.getByRole('button', { name: 'Más opciones' }))
+    expect(view.getByRole('link', { name: 'Ajustes' })).toHaveAttribute('href', '/ajustes')
   })
 
   it('uses administrator destinations for the administrator account', () => {
@@ -60,5 +66,8 @@ describe('MobileBottomNav', () => {
     expect(view.getByRole('link', { name: 'Inicio' })).toHaveAttribute('href', '/dashboard/admin')
     expect(view.getByRole('link', { name: 'Clientes' })).toHaveAttribute('href', '/members')
     expect(view.getByRole('link', { name: 'Rutinas' })).toHaveAttribute('href', '/routines')
+    expect(view.queryByRole('link', { name: 'Ajustes' })).not.toBeInTheDocument()
+    fireEvent.click(view.getByRole('button', { name: 'Más opciones' }))
+    expect(view.getByRole('link', { name: 'Ajustes' })).toHaveAttribute('href', '/ajustes')
   })
 })

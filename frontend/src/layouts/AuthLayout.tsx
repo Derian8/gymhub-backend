@@ -5,7 +5,6 @@ import { useBackendStatusStore } from '@/shared/store/backendStatusStore'
 import { BASE_URL } from '@/shared/api/client'
 import { warmBackend } from '@/shared/api/backendWarmup'
 import { ThemeToggle } from '@/shared/components/ThemeToggle'
-import { InstalarAplicacion } from '@/shared/components/InstalarAplicacion'
 
 export function AuthLayout() {
   const clearBackendIssue = useBackendStatusStore((s) => s.clearIssue)
@@ -51,7 +50,6 @@ export function AuthLayout() {
             </div>
           </div>
           <Outlet />
-          <InstalarAplicacion />
           <p className="mt-5 border-t border-neutral-200 pt-3 text-xs text-neutral-500 dark:border-white/10 dark:text-neutral-400">PULSO · El ritmo sigue aquí.</p>
         </div>
       </section>

@@ -3,7 +3,7 @@ import io
 from datetime import timedelta
 from decimal import Decimal
 
-from django.db.models import Count, Sum
+from django.db.models import Count, OuterRef, Prefetch, Subquery, Sum
 from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -17,7 +17,11 @@ from users.models import AuditLog, MemberProfile, PerfilGimnasio
 from users.permissions import IsAdministrator
 
 from .models import MemberSubscription, PaymentRecord, SeguimientoCobro
-from .services import membership_access, obtener_estado_cliente, current_member_membership, anotar_estado_clientes
+from .services import (
+    VISIBLE_MEMBERSHIP_STATUSES,
+    anotar_estado_clientes,
+    membership_access,
+)
 
 
 def _serializar_cobro_operativo(pago, hoy):
@@ -34,17 +38,13 @@ def _serializar_cobro_operativo(pago, hoy):
 
 
 def _primer_cobro_por_cliente(queryset, hoy, limite=8):
-    items = []
-    clientes_vistos = set()
-    for pago in queryset:
-        cliente_id = pago.schedule.member_id
-        if cliente_id in clientes_vistos:
-            continue
-        clientes_vistos.add(cliente_id)
-        items.append(_serializar_cobro_operativo(pago, hoy))
-        if len(items) >= limite:
-            break
-    return items
+    primer_cobro = queryset.filter(
+        schedule__member_id=OuterRef('schedule__member_id'),
+    ).values('pk')[:1]
+    return [
+        _serializar_cobro_operativo(pago, hoy)
+        for pago in queryset.filter(pk=Subquery(primer_cobro))[:limite]
+    ]
 
 
 def _datos_dashboard_administrador():
@@ -59,15 +59,13 @@ def _datos_dashboard_administrador():
     clientes = list(
         anotar_estado_clientes(MemberProfile.objects.select_related('user', 'trainer_asignado'))
         .exclude(estado_cliente_cache='cliente_inactivo')
+        .prefetch_related(Prefetch(
+            'subscriptions',
+            queryset=MemberSubscription.objects.filter(
+                is_active=True, status__in=VISIBLE_MEMBERSHIP_STATUSES,
+            ),
+        ))
         .order_by('user__first_name', 'user__last_name', 'id')
-    )
-    clientes_con_cobro_vencido = set(
-        PaymentRecord.objects.filter(
-            schedule__member__in=clientes,
-            schedule__is_active=True,
-            status__in=['pending', 'late'],
-            schedule__due_date__lt=hoy,
-        ).values_list('schedule__member_id', flat=True)
     )
     clientes_al_dia = []
     acceso_por_cliente = {}
@@ -97,6 +95,8 @@ def _datos_dashboard_administrador():
     pagos_mes = PaymentRecord.objects.filter(
         status='paid', paid_at__date__gte=inicio_mes, paid_at__date__lte=hoy,
     )
+    resumen_vencidos = cobros_vencidos.aggregate(cantidad=Count('id'), total=Sum('amount'))
+    resumen_proximos = cobros_proximos.aggregate(cantidad=Count('id'), total=Sum('amount'))
 
     planes_activos = TrainingPlan.objects.select_related(
         'member__user', 'trainer'
@@ -117,10 +117,10 @@ def _datos_dashboard_administrador():
             'current_clients_pct': round((total_al_dia / total_clientes) * 100, 1) if total_clientes else 0,
             'active_clients': total_clientes,
             'collected_this_month': str(pagos_mes.aggregate(total=Sum('amount'))['total'] or Decimal('0')),
-            'due_soon_count': cobros_proximos.count(),
-            'due_soon_amount': str(cobros_proximos.aggregate(total=Sum('amount'))['total'] or Decimal('0')),
-            'overdue_count': cobros_vencidos.count(),
-            'overdue_amount': str(cobros_vencidos.aggregate(total=Sum('amount'))['total'] or Decimal('0')),
+            'due_soon_count': resumen_proximos['cantidad'],
+            'due_soon_amount': str(resumen_proximos['total'] or Decimal('0')),
+            'overdue_count': resumen_vencidos['cantidad'],
+            'overdue_amount': str(resumen_vencidos['total'] or Decimal('0')),
         },
         'payments': {
             'overdue': _primer_cobro_por_cliente(cobros_vencidos, hoy),

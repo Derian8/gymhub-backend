@@ -7,12 +7,14 @@ export interface ReportFilters {
 }
 
 export const adminApi = {
-  estadoDemo: async (): Promise<{ habilitado: boolean; clientes: string[]; correos_prueba: Array<{ correo: string; disponible: boolean }> }> => {
+  estadoDemo: async (): Promise<{ habilitado: boolean; clientes: string[]; cliente_principal?: string; escenario?: { total: number; atrasados: number; inactivos: number; al_dia: number }; correos_prueba: Array<{ correo: string; disponible: boolean }> }> => {
     const { data } = await apiClient.get('/api/admin/demo/')
     return data
   },
-  reiniciarDemo: async (confirmacion: string) => {
-    const { data } = await apiClient.post('/api/admin/demo/', { confirmacion })
+  reiniciarDemo: async () => {
+    // Compatible con el servidor publicado que valida la confirmación anterior;
+    // el usuario confirma únicamente con el botón del modal.
+    const { data } = await apiClient.post('/api/admin/demo/', { confirmado: true, confirmacion: 'REINICIAR DEMO' })
     return data
   },
   enviarCorreoDemo: async (correo: string) => {

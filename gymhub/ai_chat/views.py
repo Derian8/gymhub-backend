@@ -8,7 +8,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
 from alerts.models import Notification
@@ -20,7 +20,7 @@ from users.services import (
 )
 from users.permissions import IsAdministrator
 
-from .agentes_administracion import generar_analisis_administrativo
+from .agentes_administracion import generar_analisis_administrativo, obtener_indicadores_administrativos
 from .engine import (
     esta_copilot_configurado,
     esta_openrouter_configurado,
@@ -433,6 +433,15 @@ class AgenteAdministracionView(APIView):
     permission_classes = [IsAuthenticated, IsAdministrator]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = 'ai_admin_agent'
+
+    def get_throttles(self):
+        # Consultar registros no consume el cupo de generación de IA.
+        if self.request.method == 'GET':
+            return [UserRateThrottle()]
+        return super().get_throttles()
+
+    def get(self, request):
+        return Response(obtener_indicadores_administrativos(request.user))
 
     def post(self, request):
         serializer = AgenteAdministracionInputSerializer(data=request.data)

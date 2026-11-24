@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '@/test/utils'
 import { DemoPanel } from './DemoPanel'
 import { adminApi } from '../api/adminApi'
@@ -8,6 +8,10 @@ vi.mock('../api/adminApi', () => ({ adminApi: {
   estadoDemo: vi.fn(), reiniciarDemo: vi.fn(), enviarCorreoDemo: vi.fn(),
 } }))
 
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', '') }
+  HTMLDialogElement.prototype.close = function () { this.removeAttribute('open') }
+})
 afterEach(() => { cleanup(); vi.resetAllMocks() })
 
 const estado = {
@@ -23,21 +27,39 @@ describe('DemoPanel', () => {
     vi.mocked(adminApi.estadoDemo).mockResolvedValue({ ...estado, habilitado: false })
     const vista = renderWithProviders(<DemoPanel />)
     await waitFor(() => expect(adminApi.estadoDemo).toHaveBeenCalled())
-    expect(vista.queryByRole('button', { name: 'Reiniciar demo' })).not.toBeInTheDocument()
+    expect(vista.queryByRole('button', { name: 'Reiniciar simulacro' })).not.toBeInTheDocument()
   })
 
   it('exige confirmación y permite cancelar sin borrar', async () => {
     vi.mocked(adminApi.estadoDemo).mockResolvedValue(estado)
     vi.mocked(adminApi.reiniciarDemo).mockResolvedValue({})
     const vista = renderWithProviders(<DemoPanel />)
-    fireEvent.click(await vista.findByRole('button', { name: 'Reiniciar demo' }))
-    expect(vista.getByRole('button', { name: 'Confirmar reinicio' })).toBeDisabled()
-    fireEvent.click(vista.getByRole('button', { name: 'Cancelar' }))
+    fireEvent.click(await vista.findByRole('button', { name: 'Reiniciar simulacro' }))
+    expect(vista.getByRole('dialog', { name: '¿Reiniciar el simulacro?' })).toBeVisible()
+    expect(vista.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(vista.getByRole('button', { name: 'Sí, reiniciar' })).toBeEnabled()
+    fireEvent.click(vista.getByRole('button', { name: 'No, cancelar' }))
     expect(adminApi.reiniciarDemo).not.toHaveBeenCalled()
-    fireEvent.click(vista.getByRole('button', { name: 'Reiniciar demo' }))
-    fireEvent.change(vista.getByLabelText('Escribí REINICIAR DEMO para confirmar'), { target: { value: 'REINICIAR DEMO' } })
-    fireEvent.click(vista.getByRole('button', { name: 'Confirmar reinicio' }))
-    await waitFor(() => expect(adminApi.reiniciarDemo).toHaveBeenCalledWith('REINICIAR DEMO'))
+    fireEvent.click(vista.getByRole('button', { name: 'Reiniciar simulacro' }))
+    fireEvent.click(vista.getByRole('button', { name: 'Sí, reiniciar' }))
+    await waitFor(() => expect(adminApi.reiniciarDemo).toHaveBeenCalledWith())
+  })
+
+  it('conserva el modal al fallar y evita repetir la solicitud mientras espera', async () => {
+    vi.mocked(adminApi.estadoDemo).mockResolvedValue(estado)
+    let rechazar!: (motivo: Error) => void
+    vi.mocked(adminApi.reiniciarDemo).mockImplementation(() => new Promise((_, reject) => { rechazar = reject }))
+    const vista = renderWithProviders(<DemoPanel />)
+    fireEvent.click(await vista.findByRole('button', { name: 'Reiniciar simulacro' }))
+    fireEvent.click(vista.getByRole('button', { name: 'Sí, reiniciar' }))
+    const esperando = await vista.findByRole('button', { name: 'Reiniciando…' })
+    expect(esperando).toBeDisabled()
+    expect(vista.getByRole('button', { name: 'No, cancelar' })).toBeDisabled()
+    fireEvent.click(esperando)
+    expect(adminApi.reiniciarDemo).toHaveBeenCalledTimes(1)
+    rechazar(new Error('fallo'))
+    expect(await vista.findByRole('alert')).toHaveTextContent('No se pudo reiniciar')
+    expect(vista.getByRole('dialog')).toBeVisible()
   })
 
   it('envía solo al pulsar la acción con un destinatario habilitado', async () => {

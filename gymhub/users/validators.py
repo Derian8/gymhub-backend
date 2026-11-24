@@ -30,3 +30,11 @@ def validate_image_upload(uploaded_file):
         raise ValidationError('La imagen no se pudo leer correctamente.')
     finally:
         uploaded_file.seek(0)
+
+
+def es_correo_demostracion(correo):
+    """Reconoce direcciones ficticias reservadas y las del catálogo demo antiguo."""
+    correo = (correo or '').strip().lower()
+    return correo.endswith(('.invalid', '.test', '.example', '@example.com')) or (
+        correo.startswith('cliente.demo') and correo.endswith('@gymhub.com')
+    )

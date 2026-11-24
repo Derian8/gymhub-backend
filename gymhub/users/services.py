@@ -622,7 +622,7 @@ def get_active_prescription(member):
     }
 
 
-def get_admin_overview(user):
+def get_admin_overview(user, incluir_indicadores=False):
     from users.models import MemberProfile
     from billing.models import MemberSubscription
 
@@ -654,7 +654,8 @@ def get_admin_overview(user):
         member_id__in=member_ids,
         check_in_time__date__gte=cutoff_30d,
     ).values_list('member_id', flat=True).distinct()
-    members_inactive_30d = miembros.exclude(id__in=active_ids).count()
+    active_ids = set(active_ids)
+    members_inactive_30d = len(set(member_ids) - active_ids)
 
     pending_alerts = InactivityAlert.objects.filter(
         member_id__in=member_ids,
@@ -702,18 +703,44 @@ def get_admin_overview(user):
     incomplete_prescriptions = 0
     members_missing_plan_items = []
     members_incomplete_prescription_items = []
+    indicadores = {
+        'cobros_vencidos': {'titulo': 'Clientes con cobros vencidos', 'criterio': 'Al menos un cobro pendiente o vencido, de calendario activo, con fecha anterior a hoy. Cada cliente cuenta una vez aunque deba varias cuotas.'},
+        'vencen_pronto': {'titulo': 'Clientes con cobro próximo', 'criterio': 'Al menos un cobro pendiente de calendario activo que vence entre hoy y los próximos 3 días. Cada cliente cuenta una vez.'},
+        'sin_asistencia': {'titulo': 'Sin asistencia en 30 días', 'criterio': 'Clientes operativos sin entrada desde hace 30 días, incluidos quienes nunca han asistido.'},
+        'sin_plan': {'titulo': 'Sin rutina activa', 'criterio': 'Clientes operativos sin plan activo. Abre la prescripción para asignarlo.'},
+        'prescripcion_incompleta': {'titulo': 'Prescripciones incompletas', 'criterio': 'Plan activo que aún no reúne los requisitos para mostrarse al cliente. Completa su prescripción.'},
+        'sin_progreso': {'titulo': 'Sin mediciones recientes', 'criterio': 'Última medición hace 21 días o más, o sin ninguna medición. Abre la ficha para registrar una.'},
+    }
+    for indicador in indicadores.values():
+        indicador['casos'] = []
+
+    def agregar_caso(codigo, cliente, detalle, destino=None):
+        if not incluir_indicadores:
+            return
+        indicadores[codigo]['casos'].append({
+            'cliente_id': cliente.id,
+            'nombre': cliente.user.get_full_name() or cliente.user.email,
+            'detalle': detalle,
+            'url': destino or f'/members/{cliente.id}',
+        })
 
     for member in miembros:
         risk = get_member_risk_snapshot(member)
         prescription_status = get_member_prescription_status(member)
+        if member.id not in active_ids:
+            dias = risk['days_since_last_checkin']
+            agregar_caso('sin_asistencia', member, f'{dias} días sin entrada' if dias is not None else 'Sin entradas registradas')
         if risk['days_since_last_progress'] is None or risk['days_since_last_progress'] >= 21:
             members_without_progress_recently += 1
+            dias = risk['days_since_last_progress']
+            agregar_caso('sin_progreso', member, f'{dias} días desde la última medición' if dias is not None else 'Sin mediciones registradas')
         if risk['payment_status'] == 'late':
             payments_overdue += 1
         elif risk['payment_status'] == 'pending' and risk['days_until_due'] is not None and risk['days_until_due'] <= 3:
             payments_due_soon += 1
         if not prescription_status['tiene_plan_activo']:
             members_without_active_plan += 1
+            agregar_caso('sin_plan', member, 'Sin plan activo asignado', f'/routines/assign?member={member.id}')
             members_missing_plan_items.append({
                 'id': member.id,
                 'full_name': member.user.get_full_name() or member.user.email,
@@ -725,6 +752,7 @@ def get_admin_overview(user):
             })
         elif not prescription_status['esta_lista_para_member']:
             incomplete_prescriptions += 1
+            agregar_caso('prescripcion_incompleta', member, 'Prescripción pendiente de completar', f'/plans/{member.active_plan_id_cached}')
             members_incomplete_prescription_items.append({
                 'id': member.id,
                 'full_name': member.user.get_full_name() or member.user.email,
@@ -775,6 +803,38 @@ def get_admin_overview(user):
         'miembros_sin_plan_activo': members_missing_plan_items[:3],
         'miembros_con_prescripcion_incompleta': members_incomplete_prescription_items[:3],
     }
+    if incluir_indicadores and user.is_staff:
+        # Revisar todas las cuotas abiertas evita ocultar una deuda anterior
+        # cuando ya existe una cuota futura programada.
+        clientes_por_id = {cliente.id: cliente for cliente in miembros}
+        cobros = PaymentRecord.objects.filter(
+            schedule__member_id__in=member_ids,
+            schedule__is_active=True,
+        ).filter(
+            Q(status__in=['pending', 'late'], schedule__due_date__lt=today)
+            | Q(status='pending', schedule__due_date__range=(today, today + timedelta(days=3)))
+        ).values('id', 'schedule__member_id', 'schedule__due_date', 'amount')
+        agrupados = {}
+        for cobro in cobros:
+            codigo = 'cobros_vencidos' if cobro['schedule__due_date'] < today else 'vencen_pronto'
+            agrupados.setdefault((codigo, cobro['schedule__member_id']), []).append(cobro)
+        for (codigo, cliente_id), cuotas in sorted(agrupados.items()):
+            primera_cuota = min(cuotas, key=lambda cuota: (cuota['schedule__due_date'], cuota['id']))
+            fecha = primera_cuota['schedule__due_date']
+            monto = f"{sum(cuota['amount'] for cuota in cuotas):,.2f}".replace(',', ' ').replace('.', ',')
+            agregar_caso(codigo, clientes_por_id[cliente_id],
+                         f"{len(cuotas)} cobro(s) · ₡{monto} · primer vencimiento {fecha:%d/%m/%Y}",
+                         f"/billing?member={cliente_id}&payment={primera_cuota['id']}")
+        payload['payments_overdue'] = len(indicadores['cobros_vencidos']['casos'])
+        payload['payments_due_soon'] = len(indicadores['vencen_pronto']['casos'])
+        payload['importe_cobros_vencidos'] = float(sum(
+            cobro['amount'] for cobro in cobros if cobro['schedule__due_date'] < today
+        ))
+        payload['late_rate_pct'] = round(payload['payments_overdue'] / total_active * 100, 1) if total_active else 0
+        payload['indicadores_operativos'] = [
+            dict(id=clave, valor=len(valor['casos']), **valor)
+            for clave, valor in indicadores.items()
+        ]
     if not user.is_staff:
         for item in payload['miembros_en_riesgo']:
             item.pop('payment_status', None)

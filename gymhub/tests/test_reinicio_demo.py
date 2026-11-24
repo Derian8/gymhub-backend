@@ -34,11 +34,13 @@ def test_exige_administrador_habilitacion_y_confirmacion(admin_client, escenario
     assert anonimo.post('/api/admin/demo/', {}, format='json').status_code in (401, 403)
     anonimo.force_authenticate(demo)
     assert anonimo.get('/api/admin/demo/').status_code == 403
-    assert anonimo.post('/api/admin/demo/', {'confirmacion': 'REINICIAR DEMO'}, format='json').status_code == 403
+    assert anonimo.post('/api/admin/demo/', {'confirmado': True}, format='json').status_code == 403
     assert admin_client.post('/api/admin/demo/', {}, format='json').status_code == 400
+    for valor in (False, None, 'true', 1, 'REINICIAR DEMO'):
+        assert admin_client.post('/api/admin/demo/', {'confirmado': valor}, format='json').status_code == 400
     settings.DEMO_HABILITADO = False
     assert admin_client.get('/api/admin/demo/').data == {'habilitado': False, 'clientes': [], 'correos_prueba': []}
-    assert admin_client.post('/api/admin/demo/', {'confirmacion': 'REINICIAR DEMO'}, format='json').status_code == 403
+    assert admin_client.post('/api/admin/demo/', {'confirmado': True}, format='json').status_code == 403
     assert not TrainingPlan.objects.exists()
 
 
@@ -48,22 +50,25 @@ def test_reinicio_repetible_conserva_cuentas_y_restaura_actividad(admin_client, 
     protegidos = list(User.objects.order_by('pk').values())
     asistencia_real = Attendance.objects.create(member=real.memberprofile)
     for _ in range(2):
-        respuesta = admin_client.post('/api/admin/demo/', {'confirmacion': 'REINICIAR DEMO'}, format='json')
+        respuesta = admin_client.post('/api/admin/demo/', {'confirmado': True}, format='json')
         assert respuesta.status_code == 200, respuesta.data
         perfil = demo.memberprofile
         plan = TrainingPlan.objects.get(member=perfil, status='active')
         assert plan.indice_bloque_actual == 0
         assert plan.workout_days.count() == 3
         assert plan.workout_days.filter(exercises__exercise_type='timed').exists()
-        assert perfil.workout_sessions.count() == 2
+        assert perfil.workout_sessions.count() == 84
         assert not perfil.workout_sessions.filter(is_completed=False).exists()
         assert not perfil.attendances.filter(attendance_date=timezone.localdate()).exists()
-        assert membership_access(perfil)['allowed']
+        assert not membership_access(perfil)['allowed']
+        assert membership_access(perfil)['reason'] == 'payment_overdue'
         assert MemberSubscription.objects.filter(member=perfil).count() == 1
-        assert PaymentRecord.objects.filter(schedule__member=perfil).count() == 1
-        assert perfil.progress_logs.count() == 2
+        assert PaymentRecord.objects.filter(schedule__member=perfil).count() == 2
+        assert perfil.progress_logs.count() == 27
         assert PlantillaEntrenamiento.objects.filter(disponible_clientes=True).count() == 4
-        assert protegidos == list(User.objects.order_by('pk').values())
+        assert protegidos == list(User.objects.filter(
+            pk__in=[usuario['id'] for usuario in protegidos],
+        ).order_by('pk').values())
         assert Attendance.objects.filter(pk=asistencia_real.pk).exists()
         assert not TrainingPlan.objects.filter(member=real.memberprofile).exists()
         # Una presentación cambia actividad y cursor; el siguiente reinicio los restaura.
@@ -80,7 +85,7 @@ def test_fallo_revierte_borrado(admin_client, escenario):
     asistencia = Attendance.objects.create(member=demo.memberprofile)
     with patch('users.demo.poblar_rutinas_demo', side_effect=RuntimeError('fallo')):
         with pytest.raises(RuntimeError):
-            admin_client.post('/api/admin/demo/', {'confirmacion': 'REINICIAR DEMO'}, format='json')
+            admin_client.post('/api/admin/demo/', {'confirmado': True}, format='json')
     assert Attendance.objects.filter(pk=asistencia.pk).exists()
     assert not TrainingPlan.objects.exists()
     assert not AuditLog.objects.filter(action_type='reiniciar_demo').exists()
@@ -95,10 +100,10 @@ def test_poblar_tiene_vista_previa_no_duplica_y_no_envia_correo(escenario, setti
         for _ in range(2):
             call_command('poblar_demo', yes=True, stdout=StringIO())
         enviar.assert_not_called()
-    assert TrainingPlan.objects.count() == 1
+    assert TrainingPlan.objects.count() == 103
     assert PlantillaEntrenamiento.objects.count() == 4
-    assert WorkoutSession.objects.count() == 2
-    assert PaymentRecord.objects.count() == 1
+    assert WorkoutSession.objects.count() == 282
+    assert PaymentRecord.objects.count() == 110
 
 
 @pytest.mark.django_db
@@ -135,13 +140,13 @@ def test_correos_personales_conservan_remitente(admin_client, escenario, setting
 def test_relaciones_de_cliente_real_impiden_borrado_y_revierten(admin_client, escenario):
     demo, real = escenario
     assert admin_client.post('/api/admin/demo/', {
-        'confirmacion': 'REINICIAR DEMO',
+        'confirmado': True,
     }, format='json').status_code == 200
-    dia = TrainingPlan.objects.get(member=demo.memberprofile).workout_days.first()
+    dia = TrainingPlan.objects.get(member=demo.memberprofile, status='active').workout_days.first()
     sesion_real = WorkoutSession.objects.create(member=real.memberprofile, workout_day=dia)
     sesiones_demo = list(demo.memberprofile.workout_sessions.values_list('pk', flat=True))
     respuesta = admin_client.post('/api/admin/demo/', {
-        'confirmacion': 'REINICIAR DEMO',
+        'confirmado': True,
     }, format='json')
     assert respuesta.status_code == 400
     assert WorkoutSession.objects.filter(pk=sesion_real.pk).exists()
@@ -155,7 +160,7 @@ def test_lista_demo_no_incluye_staff_ni_cuentas_legacy(admin_client, escenario, 
     settings.DEMO_CORREOS_CLIENTES = [demo.email, admin_user.email]
     assert admin_client.get('/api/admin/demo/').data['clientes'] == [demo.email]
     assert admin_client.post('/api/admin/demo/', {
-        'confirmacion': 'REINICIAR DEMO',
+        'confirmado': True,
     }, format='json').status_code == 200
     assert not TrainingPlan.objects.filter(member=legacy.memberprofile).exists()
     assert User.objects.filter(pk=admin_user.pk, is_staff=True).exists()

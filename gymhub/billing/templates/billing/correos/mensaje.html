@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>{{ asunto }}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f1f2f4;color:#202126;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;">
+  <div style="display:none;font-size:1px;color:#f1f2f4;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">{{ preencabezado }}</div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f1f2f4;">
+    <tr><td align="center" style="padding:32px 12px;">
+      <!--[if mso]><table role="presentation" width="600" align="center"><tr><td><![endif]-->
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background-color:#ffffff;border:1px solid #e5e7eb;border-radius:16px;overflow:hidden;">
+        <tr><td style="padding:28px 28px 24px;background-color:#151619;border-top:5px solid #d90018;">
+          <p style="margin:0;color:#ffffff;font-size:32px;line-height:38px;font-weight:900;letter-spacing:4px;">PULSO<span style="color:#f43f50;">.</span></p>
+          <p style="margin:6px 0 0;color:#b9bdc5;font-size:12px;line-height:18px;letter-spacing:1px;">EL RITMO DE TU GIMNASIO</p>
+        </td></tr>
+        <tr><td style="padding:32px 28px 24px;">
+          <p style="margin:0 0 12px;color:#ba0015;font-size:11px;font-weight:700;line-height:18px;letter-spacing:2px;">{{ etiqueta }}</p>
+          <h1 style="margin:0 0 20px;color:#151619;font-size:30px;font-weight:700;line-height:37px;letter-spacing:-1px;">{{ titulo }}</h1>
+          {% for parrafo in parrafos %}<p style="margin:0 0 16px;color:#555b66;font-size:15px;line-height:25px;overflow-wrap:anywhere;">{{ parrafo|linebreaksbr }}</p>{% endfor %}
+          {% if monto %}
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:24px;background-color:#f6f7f8;border:1px solid #e7e9ed;border-radius:12px;">
+            <tr><td style="padding:24px;">
+              <p style="margin:0 0 8px;color:#656b75;font-size:12px;line-height:18px;">{{ etiqueta_monto|default:'Monto recibido' }}</p>
+              <p style="margin:0;color:#151619;font-size:36px;font-weight:700;line-height:44px;letter-spacing:-1px;">{{ monto }}</p>
+              {% if estado %}<p style="margin:10px 0 0;color:#207147;font-size:12px;font-weight:700;line-height:18px;">{{ estado }}</p>{% endif %}
+            </td></tr>
+          </table>
+          {% endif %}
+          {% if detalles %}
+          <table width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:20px;border-collapse:collapse;font-size:13px;line-height:21px;">
+            <caption style="text-align:left;padding:0 0 8px;color:#151619;font-size:14px;font-weight:700;">{{ titulo_detalles|default:'Detalle del pago' }}</caption>
+            {% for etiqueta_detalle, valor in detalles %}<tr>
+              <th scope="row" align="left" valign="top" style="width:36%;padding:12px 12px 12px 0;border-bottom:1px solid #eceef1;color:#656b75;font-weight:400;">{{ etiqueta_detalle }}</th>
+              <td align="right" valign="top" style="padding:12px 0;border-bottom:1px solid #eceef1;color:#202126;font-weight:600;overflow-wrap:anywhere;">{{ valor }}</td>
+            </tr>{% endfor %}
+          </table>
+          {% endif %}
+          {% if nota_adjunta %}<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:24px;background-color:#fff5f6;border-left:3px solid #d90018;"><tr><td style="padding:16px 18px;color:#69252e;font-size:13px;line-height:21px;">{{ nota_adjunta }}</td></tr></table>{% endif %}
+          <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-top:28px;"><tr><td align="center" bgcolor="#d90018" style="border-radius:8px;mso-padding-alt:14px 24px;"><a href="{{ url_aplicacion }}" style="display:inline-block;padding:14px 24px;border:1px solid #d90018;border-radius:8px;color:#ffffff;background-color:#d90018;font-size:14px;font-weight:700;line-height:20px;text-decoration:none;">{{ texto_boton }}</a></td></tr></table>
+          <p style="margin:24px 0 0;color:#656b75;font-size:13px;line-height:22px;">Gracias por ser parte de PULSO.<br><strong style="color:#202126;">El ritmo sigue aquí.</strong></p>
+        </td></tr>
+        <tr><td style="padding:22px 28px;background-color:#fafafa;border-top:1px solid #eceef1;">
+          <p style="margin:0;color:#747b86;font-size:11px;line-height:18px;">¿Necesitas ayuda? Contacta a la administración de tu gimnasio.</p>
+          <p style="margin:8px 0 0;color:#747b86;font-size:11px;line-height:18px;">{% if es_comprobante %}Este comprobante es de control interno y no constituye una factura electrónica.{% else %}Recibes este aviso por tu actividad en PULSO.{% endif %}</p>
+          <p style="margin:14px 0 0;color:#999faa;font-size:10px;line-height:16px;letter-spacing:2px;">PULSO · GESTIONA. CONECTA. CRECE.</p>
+        </td></tr>
+      </table>
+      <!--[if mso]></td></tr></table><![endif]-->
+    </td></tr>
+  </table>
+</body>
+</html>

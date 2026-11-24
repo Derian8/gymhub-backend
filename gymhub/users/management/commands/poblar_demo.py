@@ -4,7 +4,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from users.demo import administrador_demo, perfiles_demo, poblar_rutinas_demo, reiniciar_demo
-from users.management.commands.completar_clientes_demo import Command as CargaBase
+from users.simulacro import asegurar_clientes_simulacro, preparar_perfiles_simulacro
 
 
 class Command(BaseCommand):
@@ -24,13 +24,14 @@ class Command(BaseCommand):
         for perfil in perfiles:
             self.stdout.write(perfil.user.email)
         if not options['yes']:
+            self.stdout.write('Base prevista: 100 clientes, 10 atrasados y 5 inactivos.')
             self.stdout.write('Vista previa: no se modificó nada. Usá --yes para aplicar.')
             return
         administrador = administrador_demo()
         if options['reiniciar']:
             reiniciar_demo()
         else:
-            for indice, perfil in enumerate(perfiles):
-                CargaBase().completar(perfil, administrador, indice % 2)
+            perfiles = asegurar_clientes_simulacro()
+            preparar_perfiles_simulacro(perfiles, administrador)
             poblar_rutinas_demo(administrador)
         self.stdout.write(self.style.SUCCESS('Demo preparado con rutinas y datos de ejemplo.'))

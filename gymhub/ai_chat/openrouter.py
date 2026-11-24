@@ -6,7 +6,7 @@ from urllib import request
 from django.conf import settings
 
 
-def consultar_openrouter(mensajes, herramientas=None, exigir_herramienta=False):
+def consultar_openrouter(mensajes, herramientas=None, exigir_herramienta=False, plazo_segundos=20):
     clave = getattr(settings, 'OPENROUTER_API_KEY', '')
     modelo = getattr(settings, 'OPENROUTER_MODEL', 'openrouter/free')
     if not clave:
@@ -33,7 +33,7 @@ def consultar_openrouter(mensajes, herramientas=None, exigir_herramienta=False):
         },
         method='POST',
     )
-    with request.urlopen(solicitud, timeout=20) as respuesta:
+    with request.urlopen(solicitud, timeout=plazo_segundos) as respuesta:
         salida = json.loads(respuesta.read().decode('utf-8'))
     if salida.get('error'):
         raise ValueError('OpenRouter no pudo generar la respuesta.')

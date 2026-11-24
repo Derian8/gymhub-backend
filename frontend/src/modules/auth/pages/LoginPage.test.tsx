@@ -70,12 +70,12 @@ describe('LoginPage', () => {
     const { getByRole, getByTestId } = renderWithProviders(<LoginPage />)
     await user.click(getByRole('button', { name: /Accesos demo/ }))
     await user.click(getByRole('button', { name: 'Usar acceso de administrador' }))
-    expect(getByTestId('email-input')).toHaveValue('admin@gymhub.com')
+    expect(getByTestId('email-input')).toHaveValue('dacunar@ctpplatanares.ed.cr')
     expect(getByTestId('password-input')).toHaveValue('PulsoAdmin2026!')
     expect(getByTestId('login-submit')).toHaveFocus()
     expect(loginMock).not.toHaveBeenCalled()
     await user.click(getByTestId('login-submit'))
-    expect(loginMock).toHaveBeenCalledWith({ email: 'admin@gymhub.com', password: 'PulsoAdmin2026!' })
+    expect(loginMock).toHaveBeenCalledWith({ email: 'dacunar@ctpplatanares.ed.cr', password: 'PulsoAdmin2026!' })
   })
 
   it('prepara las credenciales vigentes del cliente demo', async () => {
@@ -83,7 +83,7 @@ describe('LoginPage', () => {
     const { getByRole, getByTestId } = renderWithProviders(<LoginPage />)
     await user.click(getByRole('button', { name: /Accesos demo/ }))
     await user.click(getByRole('button', { name: 'Usar acceso de cliente' }))
-    expect(getByTestId('email-input')).toHaveValue('member1@gymhub.com')
+    expect(getByTestId('email-input')).toHaveValue('imasisc@ctpplatanares.ed.cr')
     expect(getByTestId('password-input')).toHaveValue('PulsoCliente2026!')
   })
 
@@ -93,7 +93,7 @@ describe('LoginPage', () => {
     const { getByRole } = renderWithProviders(<LoginPage />)
     await user.click(getByRole('button', { name: /Accesos demo/ }))
     await user.click(getByRole('button', { name: 'Copiar credenciales de administrador' }))
-    expect(copiar).toHaveBeenCalledWith('Correo: admin@gymhub.com\nContraseña: PulsoAdmin2026!')
+    expect(copiar).toHaveBeenCalledWith('Correo: dacunar@ctpplatanares.ed.cr\nContraseña: PulsoAdmin2026!')
     expect(getByRole('status')).toHaveTextContent('Credenciales de administrador copiadas.')
   })
 
@@ -105,7 +105,7 @@ describe('LoginPage', () => {
     await user.click(getByRole('button', { name: 'Copiar credenciales de administrador' }))
     expect(getByRole('status')).toHaveTextContent('No se pudo copiar.')
     await user.click(getByRole('button', { name: 'Usar acceso de administrador' }))
-    expect(getByTestId('email-input')).toHaveValue('admin@gymhub.com')
+    expect(getByTestId('email-input')).toHaveValue('dacunar@ctpplatanares.ed.cr')
   })
 
   it('mantiene los accesos demo colapsados inicialmente', () => {

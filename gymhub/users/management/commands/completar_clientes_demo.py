@@ -177,6 +177,8 @@ class Command(BaseCommand):
                         rest_seconds=60 if indice == 0 else 90, technique_notes=tecnica,
                     ),
                 )
+        from users.medios_demo import reparar_medios_demo
+        reparar_medios_demo(entrenador, [perfil])
         NutritionProfile.objects.update_or_create(
             training_plan=plan, defaults=dict(
                 goal_type=objetivo, calorie_range_min=1800 if indice == 0 else 2200,

@@ -16,26 +16,29 @@ from ai_chat.proveedor_copilot import consultar_copilot
 )
 class PruebasCopilot(SimpleTestCase):
     @patch('ai_chat.agentes_administracion.get_admin_overview', return_value={})
-    @patch('ai_chat.agentes_administracion._consultar_herramientas_openrouter')
+    @patch('ai_chat.agentes_administracion.consultar_openrouter')
     @patch('ai_chat.agentes_administracion.consultar_copilot')
-    def test_copilot_principal_no_consume_openrouter(self, copilot, router, resumen):
-        copilot.return_value = ('Revisar cobros.', ['consultar_cobranza'])
-        resultado = generar_analisis_administrativo(None, 'Revisa pagos')
-        self.assertEqual(resultado['fuente'], 'copilot')
-        router.assert_not_called()
-
-    @patch('ai_chat.agentes_administracion.get_admin_overview', return_value={})
-    @patch('ai_chat.agentes_administracion._consultar_herramientas_openrouter')
-    @patch('ai_chat.agentes_administracion.consultar_copilot')
-    def test_fallo_copilot_activa_openrouter(self, copilot, router, resumen):
-        copilot.side_effect = ValueError('Cuota')
-        router.return_value = ('Respuesta de respaldo.', ['consultar_cobranza'])
+    def test_api_rapida_evitar_arranque_copilot(self, copilot, router, resumen):
+        router.return_value = {'content': 'Revisar cobros.'}
         resultado = generar_analisis_administrativo(None, 'Revisa pagos')
         self.assertEqual(resultado['fuente'], 'openrouter')
-        self.assertEqual(router.call_count, 1)
+        copilot.assert_not_called()
+        self.assertEqual(router.call_args.kwargs['plazo_segundos'], 8)
 
     @patch('ai_chat.agentes_administracion.get_admin_overview', return_value={})
-    @patch('ai_chat.agentes_administracion._consultar_herramientas_openrouter', side_effect=ValueError('Sin cuota'))
+    @patch('ai_chat.agentes_administracion.consultar_openrouter')
+    @patch('ai_chat.agentes_administracion.consultar_copilot')
+    def test_fallo_api_rapida_activa_copilot(self, copilot, router, resumen):
+        router.side_effect = ValueError('Cuota')
+        copilot.return_value = ('Respuesta de respaldo.', [])
+        resultado = generar_analisis_administrativo(None, 'Revisa pagos')
+        self.assertEqual(resultado['fuente'], 'copilot')
+        self.assertEqual(router.call_count, 1)
+        self.assertLessEqual(copilot.call_args.kwargs['plazo_segundos'], 18)
+        self.assertEqual(len(copilot.call_args.args), 1)
+
+    @patch('ai_chat.agentes_administracion.get_admin_overview', return_value={})
+    @patch('ai_chat.agentes_administracion.consultar_openrouter', side_effect=ValueError('Sin cuota'))
     @patch('ai_chat.agentes_administracion.consultar_copilot', side_effect=ValueError('Sin cuota'))
     def test_fallo_ambos_proveedores_devuelve_reglas(self, copilot, router, resumen):
         self.assertTrue(generar_analisis_administrativo(None, 'Revisa pagos')['respaldo_activo'])

@@ -7,6 +7,10 @@ import { Sidebar } from './Sidebar'
 const logoutMock = vi.fn()
 const closeMobileMock = vi.fn()
 
+vi.mock('@/modules/attendance/hooks/useAttendance', () => ({
+  useMemberAttendanceToday: () => ({ hasCheckedInToday: false }),
+}))
+
 afterEach(() => {
   cleanup()
 })
@@ -77,7 +81,7 @@ describe('Sidebar', () => {
   })
 
   it('shows only the essential member destinations', () => {
-    const { getByRole, queryByText } = renderWithProviders(
+    const { getByRole, queryByRole, queryByText } = renderWithProviders(
       <Sidebar collapsed={false} mobileOpen={true} onToggle={vi.fn()} onCloseMobile={closeMobileMock} />,
     )
 
@@ -88,6 +92,9 @@ describe('Sidebar', () => {
     expect(queryByText('Nutrición')).not.toBeInTheDocument()
     expect(queryByText('Chat IA')).not.toBeInTheDocument()
     expect(queryByText('Pagos')).not.toBeInTheDocument()
+    expect(queryByRole('link', { name: 'Ajustes' })).not.toBeInTheDocument()
+    fireEvent.click(getByRole('button', { name: 'Más' }))
+    expect(getByRole('link', { name: 'Ajustes' })).toHaveAttribute('href', '/ajustes')
   })
 
   it('keeps former trainer accounts in the administrator navigation', () => {
@@ -121,7 +128,9 @@ describe('Sidebar', () => {
     expect(view.getByRole('link', { name: /Clientes/ })).toHaveAttribute('href', '/members')
     expect(view.getByRole('link', { name: /Rutinas/ })).toHaveAttribute('href', '/routines')
     expect(view.queryByRole('link', { name: /Reportes/ })).not.toBeInTheDocument()
+    expect(view.queryByRole('link', { name: 'Ajustes' })).not.toBeInTheDocument()
     fireEvent.click(view.getByRole('button', { name: /Más/ }))
+    expect(view.getByRole('link', { name: 'Ajustes' })).toHaveAttribute('href', '/ajustes')
     expect(view.getByRole('link', { name: /Asistencia/ })).toHaveAttribute('href', '/attendance')
     expect(view.getByRole('link', { name: /Reportes/ })).toHaveAttribute('href', '/reports')
   })

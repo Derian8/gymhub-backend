@@ -1,0 +1,231 @@
+[
+  {
+    "identificador": "leg-press",
+    "autor": "Goulart",
+    "fuente": "https://wger.de/media/exercise-video/371/6aae16b4-01b9-4eb4-935c-3250f84d2c59.MOV",
+    "ejercicio_fuente": "https://wger.de/en/exercise/371/view/",
+    "licencia": "CC BY-SA 4.0",
+    "licencia_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "modificaciones": "Video sin audio y reducido; animación de los primeros ocho segundos, reducida a ocho cuadros por segundo.",
+    "video": "https://www.pulsocr.me/ejercicios-gimnasio/leg-press.mp4",
+    "animacion": "https://www.pulsocr.me/ejercicios-gimnasio/leg-press.webp"
+  },
+  {
+    "identificador": "gymhub-base:remo",
+    "autor": "Goulart",
+    "fuente": "https://wger.de/media/exercise-video/512/fff4c294-93f0-4926-b3a2-bf59ad4afaa5.MOV",
+    "ejercicio_fuente": "https://wger.de/en/exercise/512/view/",
+    "licencia": "CC BY-SA 4.0",
+    "licencia_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "modificaciones": "Video sin audio y reducido; animación de los primeros ocho segundos, reducida a ocho cuadros por segundo.",
+    "video": "https://www.pulsocr.me/ejercicios-gimnasio/gymhub-base-remo.mp4",
+    "animacion": "https://www.pulsocr.me/ejercicios-gimnasio/gymhub-base-remo.webp"
+  },
+  {
+    "identificador": "gymhub-base:curl-pierna",
+    "autor": "Goulart",
+    "fuente": "https://wger.de/media/exercise-video/365/becaf013-5044-40d0-bae9-7ed60c973737.MOV",
+    "ejercicio_fuente": "https://wger.de/en/exercise/365/view/",
+    "licencia": "CC BY-SA 4.0",
+    "licencia_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "modificaciones": "Video sin audio y reducido; animación de los primeros ocho segundos, reducida a ocho cuadros por segundo.",
+    "video": "https://www.pulsocr.me/ejercicios-gimnasio/gymhub-base-curl-pierna.mp4",
+    "animacion": "https://www.pulsocr.me/ejercicios-gimnasio/gymhub-base-curl-pierna.webp"
+  },
+  {
+    "identificador": "gymhub-base:elevaciones-laterales",
+    "autor": "Goulart",
+    "fuente": "https://wger.de/media/exercise-video/348/de69928a-8a35-4096-821c-1f46de5e0e03.MOV",
+    "ejercicio_fuente": "https://wger.de/en/exercise/348/view/",
+    "licencia": "CC BY-SA 4.0",
+    "licencia_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "modificaciones": "Video sin audio y reducido; animación de los primeros ocho segundos, reducida a ocho cuadros por segundo.",
+    "video": "https://www.pulsocr.me/ejercicios-gimnasio/gymhub-base-elevaciones-laterales.mp4",
+    "animacion": "https://www.pulsocr.me/ejercicios-gimnasio/gymhub-base-elevaciones-laterales.webp"
+  },
+  {
+    "identificador": "db-bench-press",
+    "autor": "Goulart",
+    "fuente": "https://wger.de/media/exercise-video/75/080c799b-8afd-4130-8d72-9cef0cd79f54.MOV",
+    "ejercicio_fuente": "https://wger.de/en/exercise/75/view/",
+    "licencia": "CC BY-SA 4.0",
+    "licencia_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "modificaciones": "Video sin audio y reducido; animación de los primeros ocho segundos, reducida a ocho cuadros por segundo.",
+    "video": "https://www.pulsocr.me/ejercicios-gimnasio/db-bench-press.mp4",
+    "animacion": "https://www.pulsocr.me/ejercicios-gimnasio/db-bench-press.webp"
+  },
+  {
+    "identificador": "romanian-deadlift",
+    "autor": "Goulart",
+    "fuente": "https://wger.de/media/exercise-video/507/307e7276-a14d-4ea0-b579-f5b0dbc6f5af.MOV",
+    "ejercicio_fuente": "https://wger.de/en/exercise/507/view/",
+    "licencia": "CC BY-SA 4.0",
+    "licencia_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "modificaciones": "Video sin audio y reducido; animación de los primeros ocho segundos, reducida a ocho cuadros por segundo.",
+    "video": "https://www.pulsocr.me/ejercicios-gimnasio/romanian-deadlift.mp4",
+    "animacion": "https://www.pulsocr.me/ejercicios-gimnasio/romanian-deadlift.webp"
+  },
+  {
+    "identificador": "gymhub-base:press-militar",
+    "autor": "Goulart",
+    "fuente": "https://wger.de/media/exercise-video/543/dbfd396b-1aab-4a64-a50b-2c31ff0a2cf7.MOV",
+    "ejercicio_fuente": "https://wger.de/en/exercise/543/view/",
+    "licencia": "CC BY-SA 4.0",
+    "licencia_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "modificaciones": "Video sin audio y reducido; animación de los primeros ocho segundos, reducida a ocho cuadros por segundo.",
+    "video": "https://www.pulsocr.me/ejercicios-gimnasio/gymhub-base-press-militar.mp4",
+    "animacion": "https://www.pulsocr.me/ejercicios-gimnasio/gymhub-base-press-militar.webp"
+  },
+  {
+    "identificador": "bicep-curl",
+    "autor": "Goulart",
+    "fuente": "https://wger.de/media/exercise-video/92/8bfb917c-3d0d-49b9-8073-5d7e01c1b894.MOV",
+    "ejercicio_fuente": "https://wger.de/en/exercise/92/view/",
+    "licencia": "CC BY-SA 4.0",
+    "licencia_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "modificaciones": "Video sin audio y reducido; animación de los primeros ocho segundos, reducida a ocho cuadros por segundo.",
+    "video": "https://www.pulsocr.me/ejercicios-gimnasio/bicep-curl.mp4",
+    "animacion": "https://www.pulsocr.me/ejercicios-gimnasio/bicep-curl.webp"
+  },
+  {
+    "identificador": "hip-thrust",
+    "autor": "Goulart",
+    "fuente": "https://wger.de/media/exercise-video/294/45bacf4b-1bb6-4d47-8bd1-9f00eddd4019.MOV",
+    "ejercicio_fuente": "https://wger.de/en/exercise/294/view/",
+    "licencia": "CC BY-SA 4.0",
+    "licencia_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "modificaciones": "Video sin audio y reducido; animación de los primeros ocho segundos, reducida a ocho cuadros por segundo.",
+    "video": "https://www.pulsocr.me/ejercicios-gimnasio/hip-thrust.mp4",
+    "animacion": "https://www.pulsocr.me/ejercicios-gimnasio/hip-thrust.webp"
+  },
+  {
+    "identificador": "gymhub-base:extension-triceps-polea",
+    "autor": "Goulart",
+    "fuente": "https://wger.de/media/exercise-video/659/1f2eb3b6-3185-429f-8330-26dc88f39aff.MOV",
+    "ejercicio_fuente": "https://wger.de/en/exercise/659/view/",
+    "licencia": "CC BY-SA 4.0",
+    "licencia_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "modificaciones": "Video sin audio y reducido; animación de los primeros ocho segundos, reducida a ocho cuadros por segundo.",
+    "video": "https://www.pulsocr.me/ejercicios-gimnasio/gymhub-base-extension-triceps-polea.mp4",
+    "animacion": "https://www.pulsocr.me/ejercicios-gimnasio/gymhub-base-extension-triceps-polea.webp"
+  },
+  {
+    "identificador": "standing-calf-raise",
+    "autor": "Goulart",
+    "fuente": "https://wger.de/media/exercise-video/622/35b7b625-77fd-4c09-8c57-3ad0f2f23175.MOV",
+    "ejercicio_fuente": "https://wger.de/en/exercise/622/view/",
+    "licencia": "CC BY-SA 4.0",
+    "licencia_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "modificaciones": "Video sin audio y reducido; animación de los primeros ocho segundos, reducida a ocho cuadros por segundo.",
+    "video": "https://www.pulsocr.me/ejercicios-gimnasio/standing-calf-raise.mp4",
+    "animacion": "https://www.pulsocr.me/ejercicios-gimnasio/standing-calf-raise.webp"
+  },
+  {
+    "identificador": "incline-db-press",
+    "autor": "Goulart",
+    "fuente": "https://wger.de/media/exercise-video/537/b9c937e9-daeb-42a9-be8e-7a77e368478c.MOV",
+    "ejercicio_fuente": "https://wger.de/en/exercise/537/view/",
+    "licencia": "CC BY-SA 4.0",
+    "licencia_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "modificaciones": "Video sin audio y reducido; animación de los primeros ocho segundos, reducida a ocho cuadros por segundo.",
+    "video": "https://www.pulsocr.me/ejercicios-gimnasio/incline-db-press.mp4",
+    "animacion": "https://www.pulsocr.me/ejercicios-gimnasio/incline-db-press.webp"
+  },
+  {
+    "identificador": "rear-delt-fly",
+    "autor": "Goulart",
+    "fuente": "https://wger.de/media/exercise-video/82/28b53647-27e7-47cf-8852-2ee666c8b628.MOV",
+    "ejercicio_fuente": "https://wger.de/en/exercise/82/view/",
+    "licencia": "CC BY-SA 4.0",
+    "licencia_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "modificaciones": "Video sin audio y reducido; animación de los primeros ocho segundos, reducida a ocho cuadros por segundo.",
+    "video": "https://www.pulsocr.me/ejercicios-gimnasio/rear-delt-fly.mp4",
+    "animacion": "https://www.pulsocr.me/ejercicios-gimnasio/rear-delt-fly.webp"
+  },
+  {
+    "identificador": "hammer-curl",
+    "autor": "Goulart",
+    "fuente": "https://wger.de/media/exercise-video/272/df069052-2173-4f24-855f-a0eebe729f24.MOV",
+    "ejercicio_fuente": "https://wger.de/en/exercise/272/view/",
+    "licencia": "CC BY-SA 4.0",
+    "licencia_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "modificaciones": "Video sin audio y reducido; animación de los primeros ocho segundos, reducida a ocho cuadros por segundo.",
+    "video": "https://www.pulsocr.me/ejercicios-gimnasio/hammer-curl.mp4",
+    "animacion": "https://www.pulsocr.me/ejercicios-gimnasio/hammer-curl.webp"
+  },
+  {
+    "identificador": "db-lunge",
+    "autor": "Goulart",
+    "fuente": "https://wger.de/media/exercise-video/205/c167ac34-ddbc-4e1b-8edf-1192e9d00e22.MOV",
+    "ejercicio_fuente": "https://wger.de/en/exercise/205/view/",
+    "licencia": "CC BY-SA 4.0",
+    "licencia_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "modificaciones": "Video sin audio y reducido; animación de los primeros ocho segundos, reducida a ocho cuadros por segundo.",
+    "video": "https://www.pulsocr.me/ejercicios-gimnasio/db-lunge.mp4",
+    "animacion": "https://www.pulsocr.me/ejercicios-gimnasio/db-lunge.webp"
+  },
+  {
+    "identificador": "chest-press-machine",
+    "video": "https://www.youtube.com/watch?v=lRo9zZ7EwpM",
+    "fuente": "https://www.youtube.com/watch?v=lRo9zZ7EwpM",
+    "titulo": "How to do a Chest Press on a Machine | Proper Form & Technique | NASM",
+    "autor": "National Academy of Sports Medicine (NASM)",
+    "autor_url": "https://www.youtube.com/@NasmOrgPersonalTrainer"
+  },
+  {
+    "identificador": "lat-pulldown",
+    "video": "https://www.youtube.com/watch?v=c2e_j4IdPBs",
+    "fuente": "https://www.youtube.com/watch?v=c2e_j4IdPBs",
+    "titulo": "Lat Pulldown | Olympic Weightlifting Exercise Library",
+    "autor": "Catalyst Athletics",
+    "autor_url": "https://www.youtube.com/@CatalystAthletics"
+  },
+  {
+    "identificador": "leg-extension",
+    "video": "https://www.youtube.com/watch?v=m65nFSXoZI0",
+    "fuente": "https://www.youtube.com/watch?v=m65nFSXoZI0",
+    "titulo": "How to Do a Leg Extension | Proper Form | SEQD",
+    "autor": "SEQD Training ",
+    "autor_url": "https://www.youtube.com/@Seqdtraining"
+  },
+  {
+    "identificador": "plank",
+    "video": "https://www.youtube.com/watch?v=xhk1JkbF2lg",
+    "fuente": "https://www.youtube.com/watch?v=xhk1JkbF2lg",
+    "titulo": "How to do a Plank",
+    "autor": "National Academy of Sports Medicine (NASM)",
+    "autor_url": "https://www.youtube.com/@NasmOrgPersonalTrainer"
+  },
+  {
+    "identificador": "machine-chest-fly",
+    "video": "https://www.youtube.com/watch?v=0-hNkTL23ps",
+    "fuente": "https://www.youtube.com/watch?v=0-hNkTL23ps",
+    "titulo": "Chest Fly - Pec Fly Machine - Pec Deck -  - HASfit Machine Exercises - Machine Exercise",
+    "autor": "HASfit",
+    "autor_url": "https://www.youtube.com/@HASfit"
+  },
+  {
+    "identificador": "squat",
+    "video": "https://www.youtube.com/watch?v=-bJIpOq-LWk",
+    "fuente": "https://www.youtube.com/watch?v=-bJIpOq-LWk",
+    "titulo": "How to do a Barbell Back Squat",
+    "autor": "National Academy of Sports Medicine (NASM)",
+    "autor_url": "https://www.youtube.com/@NasmOrgPersonalTrainer"
+  },
+  {
+    "identificador": "hip-abduction",
+    "video": "https://www.youtube.com/watch?v=qkqofv_oj0M",
+    "fuente": "https://www.youtube.com/watch?v=qkqofv_oj0M",
+    "titulo": "Machine Seated Hip Abduction",
+    "autor": "Program Videos",
+    "autor_url": "https://www.youtube.com/@programvideos8269"
+  },
+  {
+    "identificador": "side-plank",
+    "video": "https://www.youtube.com/watch?v=44ND4bOB-T0",
+    "fuente": "https://www.youtube.com/watch?v=44ND4bOB-T0",
+    "titulo": "How to do a Side Plank  | Proper Form & Technique | NASM",
+    "autor": "National Academy of Sports Medicine (NASM)",
+    "autor_url": "https://www.youtube.com/@NasmOrgPersonalTrainer"
+  }
+]

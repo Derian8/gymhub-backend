@@ -14,7 +14,7 @@ from django.conf import settings
 logger = logging.getLogger(__name__)
 
 
-def consultar_copilot(prompt, herramientas=None, declaraciones=None):
+def consultar_copilot(prompt, herramientas=None, declaraciones=None, plazo_segundos=None):
     clave = getattr(settings, 'COPILOT_GITHUB_TOKEN', '')
     if not clave:
         raise ValueError('Copilot no está configurado.')
@@ -34,6 +34,7 @@ def consultar_copilot(prompt, herramientas=None, declaraciones=None):
         'modelo': 'auto',
         'herramientas': herramientas or {},
         'declaraciones': declaraciones or [],
+        'plazo_segundos': plazo_segundos or 30,
     }
     try:
         proceso = subprocess.Popen(
@@ -49,7 +50,7 @@ def consultar_copilot(prompt, herramientas=None, declaraciones=None):
         try:
             salida_texto, _ = proceso.communicate(
                 json.dumps(cuerpo, ensure_ascii=False, default=str),
-                timeout=getattr(settings, 'COPILOT_TIMEOUT_SECONDS', 45),
+                timeout=plazo_segundos or getattr(settings, 'COPILOT_TIMEOUT_SECONDS', 45),
             )
         except subprocess.TimeoutExpired:
             if os.name == 'nt':

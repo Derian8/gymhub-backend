@@ -50,6 +50,7 @@ import { MemberMembershipPage } from '@/modules/billing/pages/MemberMembershipPa
 
 // Profile
 import { ProfilePage } from '@/modules/profile/pages/ProfilePage'
+import { AjustesPage } from '@/modules/ajustes/pages/AjustesPage'
 
 const PUBLIC_PATHS = new Set(['/login', '/'])
 
@@ -153,6 +154,7 @@ function App() {
         }
       >
         {/* Dashboards */}
+        <Route path="/ajustes" element={<AjustesPage />} />
         <Route
           path="/dashboard/admin"
           element={<ProtectedRoute requiredRole="admin"><AdminDashboard /></ProtectedRoute>}

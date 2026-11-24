@@ -1059,6 +1059,7 @@ export interface PaymentSchedule {
 }
 
 export interface PaymentRecord {
+  comprobante_correo?: { estado: string; destinatario: string }
   vigencia_pago?: { inicio: string; fin: string; reinicia: boolean } | null
   membresia_confirmada?: { can_check_in: boolean; end_date: string | null; estado_cliente: string }
   id: number
@@ -1268,6 +1269,9 @@ export interface AgenteAdministracionRequest {
 }
 
 export interface AgenteAdministracionResponse {
+  duracion_ms?: number
+  desde_cache?: boolean
+  generado_en?: string
   respuesta: string
   fuente: 'gemini' | 'openrouter' | 'copilot' | 'rules'
   respaldo_activo: boolean
@@ -1279,6 +1283,18 @@ export interface AgenteAdministracionResponse {
     prioridad: 'alta' | 'media' | 'normal'
     hallazgo: string
     siguiente_paso: string
+    acciones?: Array<{ etiqueta: string; url: string; criterio: string }>
+  }>
+}
+
+export interface IndicadoresAdministrativos {
+  generado_en: string
+  indicadores: Array<{
+    id: string
+    titulo: string
+    valor: number
+    criterio: string
+    casos: Array<{ cliente_id: number; nombre: string; detalle: string; url: string }>
   }>
 }
 

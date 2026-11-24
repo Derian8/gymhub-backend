@@ -1,9 +1,12 @@
 """Escenario reproducible para presentar la aplicación con cuentas demo."""
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
+from django.db.models.functions import Lower
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from .models import MemberProfile
+from .simulacro import DOMINIO_SIMULACRO, GRUPO_SIMULACRO
 
 
 MARCA_RUTINA = '[DEMO] '
@@ -11,12 +14,16 @@ MARCA_RUTINA = '[DEMO] '
 
 def perfiles_demo():
     correos = {correo.strip().lower() for correo in settings.DEMO_CORREOS_CLIENTES}
-    return [
-        perfil for perfil in MemberProfile.objects.select_related('user').order_by('pk')
-        if perfil.user.role == 'member'
-        and not perfil.user.is_staff and not perfil.user.is_superuser
-        and perfil.user.email.lower() in correos
-    ]
+    return list(MemberProfile.objects.select_related('user').annotate(
+        correo_demo_normalizado=Lower('user__email'),
+    ).filter(
+        Q(correo_demo_normalizado__in=correos) | Q(
+            user__groups__name=GRUPO_SIMULACRO,
+            user__email__endswith=f'@{DOMINIO_SIMULACRO}',
+            user__username__startswith='simulacro_cliente_',
+        ),
+        user__role='member', user__is_staff=False, user__is_superuser=False,
+    ).distinct().order_by('pk'))
 
 
 def administrador_demo():
@@ -31,6 +38,8 @@ def administrador_demo():
 
 
 def poblar_rutinas_demo(administrador):
+    from .medios_demo import completar_catalogo_demo
+    fichas = completar_catalogo_demo()
     from plans.models import (
         PlantillaDiaEntrenamiento, PlantillaEjercicio, PlantillaEntrenamiento,
     )
@@ -98,6 +107,9 @@ def poblar_rutinas_demo(administrador):
                     },
                 )
                 prescripcion.full_clean()
+                if not prescripcion.catalogo_ejercicio_id and ejercicio in fichas:
+                    prescripcion.catalogo_ejercicio = fichas[ejercicio]
+                    prescripcion.save(update_fields=['catalogo_ejercicio'])
             dia.ejercicios.filter(orden__gte=len(ejercicios)).delete()
         plantilla.dias.filter(orden__gte=len(bloques)).delete()
 
@@ -110,9 +122,8 @@ def reiniciar_demo():
     # Serializa reinicios simultáneos sin reemplazar cuentas ni credenciales.
     from .models import User
     User.objects.select_for_update().get(pk=administrador.pk)
-    perfiles = perfiles_demo()
-    if not perfiles:
-        raise ValidationError('No hay clientes demo existentes para reiniciar.')
+    from .simulacro import asegurar_clientes_simulacro, preparar_perfiles_simulacro
+    perfiles = asegurar_clientes_simulacro()
     ids = [perfil.pk for perfil in perfiles]
     list(MemberProfile.objects.select_for_update().filter(pk__in=ids))
 
@@ -124,7 +135,15 @@ def reiniciar_demo():
     from progress.models import ProgressLog, WorkoutSession
     from plans.models import TrainingPlan
     from ai_chat.models import AIChatConversation, AIChatMessage
-    from .management.commands.completar_clientes_demo import Command
+    from billing.models import CorreoPendiente, PaymentRecord
+
+    claves_correos = [
+        f'comprobante:{identificador}' for identificador in
+        PaymentRecord.objects.filter(schedule__member_id__in=ids).values_list('pk', flat=True)
+    ]
+    CorreoPendiente.objects.filter(
+        clave__in=claves_correos, estado__in=['pendiente', 'fallido'],
+    ).update(estado='revisar', ultimo_error='Simulacro reiniciado; envío cancelado.')
 
     # Primero sesiones (sus ejercicios y días están protegidos por PROTECT).
     for modelo in (
@@ -136,8 +155,6 @@ def reiniciar_demo():
     TokenAccesoQr.objects.filter(cliente_id__in=ids).delete()
     SeguimientoCobro.objects.filter(cliente_id__in=ids).delete()
     Notification.objects.filter(user_id__in=[perfil.user_id for perfil in perfiles]).delete()
-    comando = Command()
-    for indice, perfil in enumerate(perfiles):
-        comando.completar(perfil, administrador, indice % 2)
+    preparar_perfiles_simulacro(perfiles, administrador)
     poblar_rutinas_demo(administrador)
     return [perfil.user.email for perfil in perfiles]

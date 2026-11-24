@@ -29,6 +29,9 @@ Toda tabla nueva debe nombrarse en español y en `snake_case`: `usuarios`, `regi
 ## Pruebas
 El proyecto usa `pytest`, `pytest-django`, `factory-boy`, `freezegun` y `pytest-mock`. Agrega pruebas en [`gymhub/tests/`](/mnt/c/dev/proyectos/proyectoappgym/gymhub/tests) con patrón `test_*.py`. Marca pruebas con base de datos usando `@pytest.mark.django_db` y cubre autenticación, permisos y reglas de negocio al cambiar endpoints, tareas o modelos.
 
+## Diagnóstico De Consultas En Producción
+Supabase comparte conexiones mediante su pool: no uses `SET default_transaction_read_only = on` para proteger una medición, porque el estado de sesión puede alcanzar peticiones posteriores de la aplicación e impedir escrituras de autenticación y caché. Usa `SET TRANSACTION READ ONLY` dentro de `transaction.atomic()` y cierra la conexión al terminar. Para optimizar el panel administrativo, conserva las reglas de `membership_access`, precarga las membresías y verifica que el número de consultas no crezca con la cantidad de clientes.
+
 ## Commits Y Pull Requests
 La historia actual no define una convención útil, así que usa mensajes imperativos y concretos como `Agrega pruebas de pagos vencidos`. Cada pull request debe incluir resumen breve, módulos afectados, evidencia de pruebas y ejemplos de entrada o salida si cambia comportamiento de API o UI.
 

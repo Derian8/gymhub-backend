@@ -428,7 +428,7 @@ class PaymentRecordViewSet(viewsets.ReadOnlyModelViewSet):
     pagination_class = PaginacionCobros
 
     def get_permissions(self):
-        if self.action == 'mark_paid':
+        if self.action in ('mark_paid', 'enviar_comprobante'):
             return [IsAuthenticated(), IsAdministrator()]
         return [IsAuthenticated()]
 
@@ -520,7 +520,31 @@ class PaymentRecordViewSet(viewsets.ReadOnlyModelViewSet):
         return Response({
             **PaymentRecordSerializer(record).data,
             'membresia_confirmada': membership_summary(record.schedule.member),
+            'comprobante_correo': self._estado_comprobante(record),
         })
+
+    @staticmethod
+    def _estado_comprobante(record, clave=None):
+        from .correos import estado_comprobante
+
+        return estado_comprobante(record, clave)
+
+    @action(detail=True, methods=['post'], url_path='enviar-comprobante')
+    def enviar_comprobante(self, request, pk=None):
+        if not request.user.is_staff:
+            raise PermissionDenied('Solo administración puede reenviar comprobantes.')
+        record = self.get_object()
+        if record.status != 'paid' or not record.paid_at or not record.receipt_issued_at:
+            raise ValidationError('Registra el pago antes de enviar su comprobante.')
+        from .correos import encolar_comprobante
+
+        with transaction.atomic():
+            clave = encolar_comprobante(record, reenviar=True)
+            registrar_auditoria(
+                request.user, 'comprobante_correo_solicitado', 'PaymentRecord', record.pk,
+                request=request,
+            )
+        return Response(self._estado_comprobante(record, clave))
 
     @action(detail=True, methods=['get'], url_path='receipt')
     def receipt(self, request, pk=None):

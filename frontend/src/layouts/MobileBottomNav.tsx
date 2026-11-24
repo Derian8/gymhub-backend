@@ -11,6 +11,7 @@ import {
   LogOut,
   MoreHorizontal,
   ShieldCheck,
+  Settings,
   User,
   Users,
   X,
@@ -41,6 +42,7 @@ const mobileNavigation = {
       { label: 'Asistencia', to: '/attendance', icon: <CheckSquare size={18} /> },
       { label: 'Progreso', to: '/progress', icon: <Activity size={18} /> },
       { label: 'Reportes', to: '/reports', icon: <BarChart3 size={18} /> },
+      { label: 'Ajustes', to: '/ajustes', icon: <Settings size={18} /> },
     ],
   },
   cliente: {
@@ -50,7 +52,9 @@ const mobileNavigation = {
       { label: 'Historial', to: '/history', icon: <ClipboardList size={19} /> },
       { label: 'Perfil', to: '/profile', icon: <User size={19} /> },
     ],
-    secondary: [],
+    secondary: [
+      { label: 'Ajustes', to: '/ajustes', icon: <Settings size={18} /> },
+    ],
   },
 } satisfies Record<string, { primary: MobileNavItem[]; secondary: MobileNavItem[] }>
 
@@ -188,7 +192,7 @@ export function MobileBottomNav() {
               {secondaryItems.map((item) => (
                 <MobileNavLink key={item.to} item={item} onClick={() => setMoreOpen(false)} />
               ))}
-              <MobileNavLink item={{ label: 'Perfil', to: '/profile', icon: <User size={18} /> }} onClick={() => setMoreOpen(false)} />
+              {currentContext === 'administrador' && <MobileNavLink item={{ label: 'Perfil', to: '/profile', icon: <User size={18} /> }} onClick={() => setMoreOpen(false)} />}
               <button
                 type="button"
                 onClick={() => logout()}

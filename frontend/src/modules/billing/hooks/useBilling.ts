@@ -171,6 +171,12 @@ export function useMarkPaymentAsPaidMutation(memberId?: number) {
       toast.success(variables.payload.aplicacion === 'deuda' ? 'Deuda pagada y recibo emitido' : pago.membresia_confirmada?.can_check_in
         ? 'Pago registrado · membresía activa'
         : 'Pago registrado y recibo emitido')
+      if (pago.comprobante_correo) {
+        const correo = pago.comprobante_correo
+        if (correo.estado === 'aceptado') toast.info(`Comprobante enviado a ${correo.destinatario}`, { duration: 12000 })
+        else if (['pendiente', 'fallido'].includes(correo.estado)) toast.info(`Comprobante en cola para ${correo.destinatario}`, { duration: 12000 })
+        else toast.warning(`Pago confirmado. El correo del comprobante requiere revisión para ${correo.destinatario}`, { duration: 12000 })
+      }
       await actualizacion
     },
     onError: (error) => toast.error(extractApiError(error)),

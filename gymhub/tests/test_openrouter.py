@@ -33,26 +33,21 @@ class PruebasOpenRouter(SimpleTestCase):
 
     @patch('ai_chat.agentes_administracion.get_admin_overview', return_value={'payments_overdue': 2})
     @patch('ai_chat.agentes_administracion.consultar_openrouter')
-    def test_ejecuta_herramienta_permitida_y_devuelve_resultado_al_modelo(self, consultar, resumen):
-        consultar.side_effect = [
-            {'role': 'assistant', 'content': None, 'tool_calls': [
-                {'id': 'consulta-1', 'type': 'function', 'function': {'name': 'consultar_cobranza', 'arguments': '{}'}},
-            ]},
-            {'role': 'assistant', 'content': 'Hay 2 cobros vencidos.'},
-        ]
+    def test_envia_hechos_verificados_en_una_sola_consulta(self, consultar, resumen):
+        consultar.return_value = {'role': 'assistant', 'content': 'Hay 2 cobros vencidos.'}
         resultado = generar_analisis_administrativo(None, 'Revisa la cobranza')
         self.assertEqual(resultado['fuente'], 'openrouter')
         self.assertFalse(resultado['respaldo_activo'])
-        self.assertEqual(resultado['agentes_consultados'], ['consultar_cobranza'])
-        self.assertTrue(consultar.call_args_list[0].kwargs['exigir_herramienta'])
-        self.assertFalse(consultar.call_args_list[1].kwargs['exigir_herramienta'])
+        self.assertIn('consultar_cobranza', resultado['agentes_consultados'])
+        self.assertEqual(consultar.call_count, 1)
+        self.assertLessEqual(consultar.call_args.kwargs['plazo_segundos'], 8)
         mensajes = consultar.call_args.args[0]
-        self.assertEqual(json.loads(mensajes[-1]['content'])['cobros_vencidos'], 2)
+        self.assertIn('"cobros_vencidos": 2', mensajes[0]['content'])
 
     @patch('ai_chat.agentes_administracion.get_admin_overview', return_value={})
     @patch('ai_chat.agentes_administracion.consultar_openrouter')
-    def test_no_acepta_cifras_sin_consultar_herramientas(self, consultar, resumen):
-        consultar.return_value = {'content': 'Tienes 999 cobros vencidos.'}
+    def test_sin_texto_final_usa_reglas(self, consultar, resumen):
+        consultar.return_value = {'content': None, 'tool_calls': []}
         resultado = generar_analisis_administrativo(None, 'Revisa todo')
         self.assertEqual(resultado['fuente'], 'rules')
         self.assertNotIn('999', resultado['respuesta'])

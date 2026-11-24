@@ -2,14 +2,47 @@
 
 > La fuente principal de operación y soporte es [`RUNBOOK.md`](/mnt/c/dev/proyectos/proyectoappgym/RUNBOOK.md). Este documento conserva detalle técnico complementario.
 
+## Agente administrativo e indicadores
+
+Al abrir **Agente IA**, se consulta `GET /api/ai-chat/agente-administracion/`
+sin generar texto de IA ni consumir su cupo. Los seis indicadores despliegan
+todos los clientes que componen su cifra, con enlaces a ficha, prescripción o
+facturación. La vista inicial muestra hasta tres prioridades con pendientes;
+**Ver otros indicadores** permite consultar el resto. Cada grupo abre una lista
+con cliente, situación y una acción explícita. **Actualizar** consulta otra vez
+los registros. Al cerrar para revisar un cliente, se conservan pregunta,
+respuesta, grupo abierto, búsqueda y página; al reabrir se actualizan los datos.
+Se excluyen perfiles desactivados y clientes clasificados como inactivos.
+Los cobros consideran todas las cuotas abiertas de calendarios activos, incluso
+cuando ya existe una cuota futura; cada cliente cuenta una vez por indicador.
+
+**Consultar** solicita una recomendación de una o dos frases y envía al proveedor únicamente métricas agregadas, ya consultadas
+por el servidor, en una sola generación sin rondas de herramientas. En modo
+`openrouter_hybrid` o `copilot_hybrid`, OpenRouter gratuito tiene prioridad con
+un plazo de 8 segundos. En modo `copilot_hybrid`, Copilot actúa como respaldo
+con hasta 18 segundos incluyendo su proceso, dentro del presupuesto restante
+de 24 segundos entre proveedores. Si ambos fallan,
+se muestran reglas locales y los indicadores siguen disponibles. La duración
+total también depende de la consulta a la base de datos y de la red.
+Las respuestas exitosas se reutilizan hasta 60 segundos en la caché del servidor,
+solo para el mismo usuario, pregunta, proveedor y contenido de los datos.
+La reutilización depende de que la instancia conserve la caché; un cambio en
+los datos impide reutilizar la respuesta. La interfaz identifica el respaldo
+y las respuestas reutilizadas.
+
 ## Instalación PWA
 
-El manifiesto y los íconos se sirven desde el frontend. Publica la compilación
-de producción y abre su dominio HTTPS habitual; instalar desde otro dominio
-crea una aplicación separada, con su propia sesión. El acceso y **Mi perfil**
-ofrecen un botón cuando Chrome emite la oferta de instalación. Si todavía no
-aparece, usa el menú del navegador. En iPhone usa Safari → **Compartir → Agregar
-a inicio**. La sección se oculta al ejecutar PULSO en modo independiente.
+El manifiesto y los íconos se sirven desde el frontend.
+El nombre de instalación, el nombre corto y el título para iOS son **Pulso**.
+La invitación **Instalar Pulso** aparece en el menú **Más → Ajustes**
+al abrir la aplicación desde el navegador. Si no hay diálogo nativo disponible,
+el botón muestra instrucciones según el dispositivo. Se oculta en modo app y
+conserva la confirmación de instalación durante la navegación.
+
+Publica la compilación de producción y abre su dominio HTTPS habitual; instalar
+desde otro dominio crea una aplicación separada, con su propia sesión. En iPhone
+usa Safari → **Compartir → Agregar a inicio**. Una instalación existente puede
+conservar el nombre anterior; para comprobar el nuevo nombre, vuelve a instalarla.
 
 Para verificar localmente, desde `frontend/`:
 
@@ -95,6 +128,7 @@ Para un despliegue real con HTTPS, no reutilices sin cambios el `.env.prod.examp
 - parte de [`.env.staging.example`](/mnt/c/dev/proyectos/proyectoappgym/.env.staging.example) para separar staging real del flujo local
 
 ## Scripts Operativos
+- `python manage.py reparar_medios_demo --administrador CORREO_ADMIN --cliente CORREO_CLIENTE`: simula la reparación multimedia y revierte los cambios. Agrega `--aplicar --respaldo /ruta/privada/nueva.json` para completar referencias vacías del cliente demo, sus clientes sintéticos y las plantillas demo del administrador. Conserva medios personalizados, prescripciones, historial y progreso; en sesiones abiertas solo completa referencias multimedia vacías. No ejecuta un reinicio. Las miniaturas de YouTube son vistas previas estáticas, no animaciones. El respaldo se crea con permisos privados y no debe versionarse.
 - `./gym-start`: levanta y reconstruye los contenedores principales.
 - `./gym-start --prod`: levanta el stack con backend en Gunicorn y frontend estático servido por Nginx.
 - `./gym-stop`: detiene los contenedores preservando volúmenes.
@@ -323,10 +357,11 @@ recordatorios de pago y los avisos de mora usan una cola persistente en la tabla
    3.000 correos/mes y 100/día. No activar planes de pago.
 2. Crear una API key de envío y guardarla únicamente en el entorno del backend.
 3. Configurar `RESEND_HABILITADO=True`, `RESEND_API_KEY`,
-   `DEFAULT_FROM_EMAIL=PULSO <onboarding@resend.dev>`, `RESEND_MODO_DEMO=True`
-   y `RESEND_DESTINATARIO_DEMO` con el correo de la cuenta Resend. El demo
-   redirige todos los correos a ese buzón, incluidos los comprobantes: utilizar
-   datos ficticios. Nunca poner claves privadas en variables `VITE_*`.
+   `DEFAULT_FROM_EMAIL=PULSO <avisos@pulsocr.me>`, con el dominio
+   verificado. Todos los tipos de correo usan ese remitente central, también
+   `SERVER_EMAIL`. Si `RESEND_MODO_DEMO=True`, los avisos generales se redirigen
+   a `RESEND_DESTINATARIO_DEMO`; las pruebas autorizadas y los comprobantes
+   conservan su destinatario. Nunca poner claves privadas en variables `VITE_*`.
 4. Aplicar `python manage.py migrate` y reiniciar/desplegar el backend.
 5. Confirmar un pago demo y comprobar el PDF adjunto y el registro de Resend.
    La aceptación del proveedor no demuestra entrega al buzón.
@@ -414,12 +449,19 @@ por el proveedor; la entrega de esta prueba se verificó en el panel de Resend.
 ## Operación del demo de presentación
 
 Habilitar `DEMO_HABILITADO=True` únicamente en el entorno de demostración.
-`DEMO_CORREOS_CLIENTES=imasisc@ctpplatanares.ed.cr` delimita los clientes que se
-pueden restablecer; `DEMO_CORREO_ADMINISTRADOR=dacunar@ctpplatanares.ed.cr` identifica
+`DEMO_CORREOS_CLIENTES=imasisc@ctpplatanares.ed.cr` identifica el cliente principal;
+el reinicio también incluye las 99 cuentas sintéticas etiquetadas del simulacro.
+`DEMO_CORREO_ADMINISTRADOR=dacunar@ctpplatanares.ed.cr` identifica
 la cuenta existente que será propietaria de las rutinas. Reiniciar el backend al
 cambiar estas variables. No se crean ni reemplazan cuentas mediante esta función.
 Consultar [Demo](DEMO.md) antes de poblar o reiniciar. El reinicio elimina actividad
 de esos clientes y debe utilizarse solo con datos de demostración.
+El simulacro incluye 99 cuentas ficticias en `demo.invalid` y el cliente principal:
+100 en total, con 10 atrasados, 5 inactivos y 85 al día. Los correos ficticios no
+reciben comprobantes. `python manage.py reiniciar_simulacro` muestra la vista previa;
+añadir `--yes` restaura las proporciones, el historial y el atraso inicial del
+principal. Conserva el mismo QR y las contraseñas para repetir el recorrido
+escaneo bloqueado → pago y comprobante → nuevo escaneo → asistencia → rutina.
 
 Los correos de prueba requieren `RESEND_HABILITADO=True` y una lista explícita en
 `DEMO_CORREOS_DESTINATARIOS` con los correos personales del grupo, separados por
@@ -429,3 +471,71 @@ de `RESEND_MODO_DEMO` hacia `RESEND_DESTINATARIO_DEMO`. La lista no amplía los 
 del proveedor: con `onboarding@resend.dev`, Resend permite únicamente el destinatario
 autorizado en su cuenta. Verificar aceptación en la cola y recepción en el buzón.
 El reinicio y la carga de pagos simulados no envían comprobantes.
+
+El estado inicial del cliente principal conserva el ejemplo recurrente: seis meses
+de antigüedad, 27 mediciones (peso, estatura de 168 cm y composición corporal),
+tres programas de gimnasio finalizados, 84 sesiones, 79 asistencias y 466 registros
+técnicos de series, repeticiones, carga y RPE. Los datos son ficticios y se
+reconstruyen al reiniciar, junto con la rutina activa base y el escenario de cobro.
+La confirmación web es un modal; no solicita escribir frases.
+
+### Contacto por atraso con Resend
+
+La cartera de cobros ofrece **Contactar por atraso** para clientes con cargos
+vencidos. `POST /api/admin/clientes/{id}/contactar-atraso/` exige administración,
+comprueba la deuda y registra un aviso por cliente y día junto con su seguimiento.
+La cola se confirma antes del envío y conserva los reintentos. El estado
+`aceptado` indica aceptación de Resend, sin confirmar entrega en el buzón.
+Las cuentas inactivas, los correos ficticios y los cargos pagados o futuros
+no pueden recibir este aviso. Se conservan las notas anteriores del seguimiento.
+
+Para envíos reales, verificar `avisos.pulsocr.me` en Resend mediante los registros
+DNS que muestra su panel, agregados en Namecheap → Advanced DNS de `pulsocr.me`.
+Después configurar `DEFAULT_FROM_EMAIL=PULSO <avisos@pulsocr.me>`
+y `RESEND_MODO_DEMO=False` en el backend y redesplegar. Hasta entonces el contacto
+solo admite el buzón configurado en `RESEND_DESTINATARIO_DEMO`; nunca redirige
+el aviso de deuda de un cliente hacia otra persona. No transferir el dominio
+principal desde otro equipo de Resend para completar esta configuración.
+
+### Comprobantes al pagador y contactos para regresar
+
+El pago confirmado encola el PDF para el correo registrado del cliente que pagó.
+Los comprobantes conservan ese destinatario incluso en modo demo; si el proveedor
+no permite enviarlo, quedan para revisión y no se redirigen a otra persona.
+La respuesta de registrar el pago incluye `comprobante_correo` con estado y
+destinatario. En el historial, **Enviar correo** permite reenviar el PDF de un
+pago confirmado, una vez al día, sin crear otro pago ni modificar su membresía.
+
+`avisos.pulsocr.me` está verificado en Resend. Para el envío real se utiliza
+`DEFAULT_FROM_EMAIL=PULSO <avisos@pulsocr.me>` y
+`RESEND_MODO_DEMO=False`, junto con `RESEND_HABILITADO=True` y la clave existente.
+
+El asistente administrativo incluye **Contactar clientes para regresar**:
+consulta clientes activos con más de 30 días sin asistencia (o con ingreso hace
+más de 30 días y sin entradas), mostrando teléfono, correo y accesos para llamar,
+abrir WhatsApp, redactar un correo o revisar su ficha. No incluye cuentas dadas
+de baja. Los contactos ficticios se identifican y no permiten llamar o escribir.
+`GET /api/ai-chat/contactos-seguimiento/` exige administración; estos datos de
+contacto no se envían al proveedor de IA.
+
+Validación publicada (23/11/2026): backend y frontend de correos/seguimiento
+publicados desde `/tmp/pulso-correos-seguimiento-20261123`, conservando los
+cambios vigentes del Agente IA, rutinas y modal de reinicio. Se reenvió el
+comprobante del pago confirmado 89 a imasisc; Resend confirmó entrega con el
+PDF `comprobante-89.pdf`, sin registrar otro pago. Evidencia en el panel:
+https://resend.com/emails/01a20a29-da5a-742e-ba46-825d9536ae55.
+
+Los correos transaccionales usan diseño HTML con la identidad de PULSO y una
+alternativa de texto. Los comprobantes destacan el monto en colones con formato
+costarricense (por ejemplo, ₡20 000,00), estado, fecha, medio de pago y número de
+recibo; el PDF continúa adjunto. Todos los envíos salen de
+`PULSO <avisos@pulsocr.me>`, con el dominio principal verificado en Resend.
+Los mensajes de cola que nunca se intentaron adoptan el remitente actual; si ya
+se intentaron con un remitente distinto, requieren revisión para conservar la
+idempotencia del proveedor. No se modifican los correos ya aceptados.
+
+Se verificó la entrega del nuevo comprobante HTML a imasisc, con remitente
+`PULSO <avisos@pulsocr.me>`, monto `₡20 000,00` y PDF adjunto, utilizando un pago
+ya registrado. Resend confirmó entrega:
+https://resend.com/emails/01a20a44-688c-748a-84ef-4abe2798ad0f.
+La plantilla se comprobó a 390 y 760 píxeles sin desbordamiento horizontal.
