@@ -96,6 +96,10 @@ def test_qr_fijo_revalida_membresia_sin_invalidarse(member_profile, admin_user, 
     respuesta = administrador.post('/api/attendance/check-in/', {'qr_token': token})
     assert respuesta.status_code == 403
     assert respuesta.data['blocked'] is True
+    assert respuesta.data['message'] == (
+        f'{member_profile.user.get_full_name()} tiene un pago pendiente. '
+        'Registrá el pago para habilitar el acceso.'
+    )
     assert not Attendance.objects.exists()
     acceso.return_value = {'allowed': True, 'reason': None, 'days_overdue': 0}
     assert administrador.post('/api/attendance/check-in/', {'qr_token': token}).status_code == 201

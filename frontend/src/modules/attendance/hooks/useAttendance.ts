@@ -61,7 +61,7 @@ export function useCheckInMutation() {
       toast.success(entrada.entrada_ya_registrada ? 'Entrada ya registrada hoy.' : 'Asistencia registrada. El cliente ya puede abrir su rutina de hoy.')
     },
     onError: (error) => {
-      toast.error(extractApiError(error))
+      toast.error(extractApiError(error), { duration: 7000 })
     },
   })
 }
@@ -72,7 +72,7 @@ export function useOpenRoutineMutation() {
     mutationFn: attendanceApi.openRoutine,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.ATTENDANCE })
-      toast.success('Entrada registrada. Tu rutina está disponible.')
+      toast.success('Tu acceso a la rutina está habilitado.')
     },
   })
 }

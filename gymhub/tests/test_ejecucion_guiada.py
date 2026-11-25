@@ -35,12 +35,18 @@ def actuar(cliente, sesion, accion, identificador=None):
     }, format='json')
 
 
-def test_entrada_exige_asistencia_abierta(contexto, attendance_record):
+def test_pago_vigente_habilita_ejecucion_sin_asistencia(contexto, attendance_record):
     cliente, dia = contexto
     attendance_record.check_out_time = timezone.now()
     attendance_record.save()
-    assert cliente.get(URL).data['asistencia_activa'] is False
-    assert cliente.post(URL, {'workout_day_id': dia.id}).status_code == 403
+    entrada = cliente.get(URL).data
+    assert entrada['acceso_habilitado'] is True
+    assert entrada['asistencia_activa'] is False
+    inicio = cliente.post(URL, {'workout_day_id': dia.id})
+    assert inicio.status_code == 201
+    assert inicio.data['attendance'] is None
+    accion = actuar(cliente, inicio.data, 'comenzar')
+    assert accion.status_code == 200
 
 
 def test_fuerza_confirma_serie_y_descansa_sin_cronometrar_trabajo(contexto):

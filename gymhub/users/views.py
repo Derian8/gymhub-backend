@@ -585,6 +585,26 @@ class MemberViewSet(viewsets.ModelViewSet):
             return [IsAuthenticated(), IsAdministrator()]
         return [IsAuthenticated()]
 
+    @action(detail=True, methods=['patch', 'delete'], url_path='foto')
+    def foto(self, request, pk=None):
+        """Actualiza únicamente la foto propia o la de un cliente administrado."""
+        miembro = self.get_object()
+        if request.method == 'DELETE':
+            miembro.photo = None
+        else:
+            if set(request.data) != {'photo'}:
+                raise ValidationError({'photo': 'Enviá únicamente la foto del cliente.'})
+            serializer = self.get_serializer(miembro, data=request.data, partial=True)
+            serializer.is_valid(raise_exception=True)
+            miembro.photo = serializer.validated_data['photo']
+        with transaction.atomic():
+            miembro.save(update_fields=['photo'])
+            registrar_auditoria(
+                request.user, 'actualizar_foto', 'MemberProfile', miembro.pk,
+                request=request, details={'tiene_foto': bool(miembro.photo)},
+            )
+        return Response(self.get_serializer(miembro).data)
+
     @action(detail=True, methods=['get'], url_path='dashboard-summary')
     def dashboard_summary(self, request, pk=None):
         """GET /api/members/{id}/dashboard-summary/"""

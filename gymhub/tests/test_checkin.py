@@ -38,12 +38,13 @@ class TestCheckIn:
 
         assert resp.status_code == status.HTTP_405_METHOD_NOT_ALLOWED
 
-    def test_checkin_active_member_returns_201(self, member_client, member_profile, membership_plan):
-        """Miembro activo con pagos al día → 201."""
+    def test_miembro_activo_abre_rutina_sin_crear_asistencia(self, member_client, member_profile, membership_plan):
+        """Un pago vigente habilita la rutina; el QR conserva la asistencia separada."""
         create_active_subscription(member_profile, membership_plan)
         resp = member_client.post('/api/member/ver-rutina/', {})
-        assert resp.status_code == status.HTTP_201_CREATED
-        assert resp.data['attendance']['member'] == member_profile.id
+        assert resp.status_code == status.HTTP_200_OK
+        assert resp.data['attendance'] is None
+        assert resp.data['access_enabled'] is True
 
     def test_checkin_with_overdue_payment_returns_403(self, member_client, member_profile, membership_plan):
         """Miembro con mora > PAYMENT_GRACE_DAYS+7 → 403."""
@@ -98,7 +99,8 @@ class TestCheckIn:
         )
 
         resp = member_client.post('/api/member/ver-rutina/', {})
-        assert resp.status_code == status.HTTP_201_CREATED
+        assert resp.status_code == status.HTTP_200_OK
+        assert resp.data['attendance'] is None
 
     def test_admin_override_creates_manual_attendance(self, admin_client, trainer_profile, member_profile, membership_plan):
         """
@@ -279,24 +281,29 @@ class TestCheckIn:
             # Al menos uno debe dar 429 después de superar el límite
             assert status.HTTP_429_TOO_MANY_REQUESTS in responses
 
-    def test_member_has_only_one_attendance_per_day(
+    def test_abrir_rutina_no_registra_asistencia_por_el_cliente(
         self, member_client, member_profile, membership_plan
     ):
         create_active_subscription(member_profile, membership_plan)
         first = member_client.post('/api/member/ver-rutina/', {})
         second = member_client.post('/api/member/ver-rutina/', {})
 
-        assert first.status_code == status.HTTP_201_CREATED
+        assert first.status_code == status.HTTP_200_OK
         assert second.status_code == status.HTTP_200_OK
+        assert first.data['attendance'] is None
+        assert second.data['attendance'] is None
 
     def test_member_can_check_out_today(
         self, member_client, admin_client, member_profile, membership_plan
     ):
         create_active_subscription(member_profile, membership_plan)
-        check_in = member_client.post('/api/member/ver-rutina/', {})
+        check_in = admin_client.post('/api/attendance/check-in/', {
+            'member_id': member_profile.id,
+        })
+        assert check_in.status_code == status.HTTP_201_CREATED
 
         response = admin_client.post(
-            f"/api/attendance/{check_in.data['attendance']['id']}/check-out/"
+            f"/api/attendance/{check_in.data['id']}/check-out/"
         )
 
         assert response.status_code == status.HTTP_200_OK

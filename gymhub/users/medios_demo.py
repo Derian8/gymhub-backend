@@ -53,8 +53,14 @@ def miniatura_youtube(valor):
 @transaction.atomic
 def completar_catalogo_demo():
     fichas = {}
+    existentes = {
+        ficha.identificador_origen: ficha
+        for ficha in CatalogoEjercicio.objects.select_for_update().filter(
+            identificador_origen__in=[valor[0] for valor in REFERENCIAS.values()],
+        )
+    }
     for nombre, (identificador, video, autor) in REFERENCIAS.items():
-        ficha = CatalogoEjercicio.objects.select_for_update().filter(identificador_origen=identificador).first()
+        ficha = existentes.get(identificador)
         if ficha is None and identificador.startswith('demo:'):
             ficha = CatalogoEjercicio.objects.create(
                 identificador_origen=identificador, nombre=nombre,
@@ -90,9 +96,10 @@ def completar_catalogo_demo():
 
 
 @transaction.atomic
-def reparar_medios_demo(administrador, perfiles):
+def reparar_medios_demo(administrador, perfiles, fichas=None):
     """Completa vacíos; respeta medios manuales, snapshots y datos ajenos."""
-    fichas = completar_catalogo_demo()
+    if fichas is None:
+        fichas = completar_catalogo_demo()
     resumen = {'ejercicios': 0, 'plantillas': 0, 'sesiones': 0}
     ejercicios = Exercise.objects.select_for_update(of=('self',)).filter(
         workout_day__plan__member__in=perfiles,

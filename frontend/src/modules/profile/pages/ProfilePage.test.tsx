@@ -6,6 +6,7 @@ import { useAuthStore } from '@/shared/store/authStore'
 const updateMeMock = vi.fn()
 
 vi.mock('@/modules/members/hooks/useMembers', () => ({
+  useMemberDetailQuery: () => ({ data: { id: 12, photo: null } }),
   useMemberDashboardQuery: () => ({ data: {
     membership_plan_name: 'Mensual', estado_cliente: 'membresia_activa',
     membership_access_allowed: true, membership_expires_at: '2026-12-11', days_until_due: 23,

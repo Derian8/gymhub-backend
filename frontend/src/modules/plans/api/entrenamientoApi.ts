@@ -10,6 +10,7 @@ export interface OpcionEntrenamiento {
 }
 
 export interface EntradaEntrenamiento {
+  acceso_habilitado: boolean
   asistencia_activa: boolean
   sesion: WorkoutSession | null
   plan: OpcionEntrenamiento | null

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { BrowserQRCodeReader } from '@zxing/browser'
 import type { IScannerControls } from '@zxing/browser'
 import { Camera, Loader2, QrCode, SwitchCamera } from 'lucide-react'
+import { extractApiError } from '@/shared/lib/utils'
 
 type Orientacion = 'user' | 'environment'
 
@@ -69,8 +70,8 @@ export function AdminQrScanner({ isSubmitting, onSubmit }: AdminQrScannerProps) 
               const mensajeEntrada = await enviarRef.current(token)
               registrado = true
               if (activo) establecerMensaje(mensajeEntrada || 'Asistencia registrada. Puedes escanear al siguiente cliente.')
-            } catch {
-              if (activo) establecerMensaje('No se pudo registrar. Revisa el aviso y verifica el QR o la membresía del cliente.')
+            } catch (error) {
+              if (activo) establecerMensaje(extractApiError(error))
             } finally {
               ultimoRef.current = { token, hasta: Date.now() + (registrado ? 30_000 : 5000) }
               procesandoRef.current = false

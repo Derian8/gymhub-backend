@@ -245,7 +245,11 @@ export function EntrenamientoClientePage() {
   const usuarioId = useAuthStore((estado) => estado.user?.id)
   const cache = useQueryClient()
   const consulta = useQuery({ queryKey: ['entrenamiento-cliente', usuarioId], queryFn: entrenamientoApi.entrada,
-    refetchOnWindowFocus: false, staleTime: 0 })
+    refetchOnWindowFocus: true, staleTime: 0,
+    refetchInterval: (consulta) => {
+      const problema = consulta.state.error as { response?: { status?: number } } | null
+      return problema?.response?.status === 403 ? 10_000 : false
+    } })
   const [sesion, establecerSesion] = useState<WorkoutSession | null>(null)
   const sesionRef = useRef<WorkoutSession | null>(null)
   const [modo, establecerModo] = useState<'plan' | 'libre' | null>(null)
@@ -395,11 +399,11 @@ export function EntrenamientoClientePage() {
   const mensajeError = error ? <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950"><p>{error}</p>{fallida.current && <button className="btn-secondary mt-3" disabled={guardando} onClick={() => void enviar(fallida.current!.payload.accion)}>Reintentar guardar</button>}</div> : null
 
   if (consulta.isLoading) return <p role="status" className="p-6">Cargando tu entrenamiento…</p>
-  if (consulta.isError) return <section className="card p-6"><p role="alert">No pudimos cargar tus entrenamientos.</p><button className="btn-primary mt-4" onClick={() => void consulta.refetch()}>Reintentar</button></section>
-  if (!consulta.data?.asistencia_activa) return <section className="card mx-auto max-w-2xl space-y-4 p-6"><h1 className="text-2xl font-bold">Confirma tu entrada para entrenar</h1><p>Muestra tu QR en recepción. Necesitas una entrada de hoy sin salida registrada.</p><Link className="btn-primary inline-flex" to="/today">Mostrar mi QR</Link><button className="btn-secondary ml-3" onClick={() => void consulta.refetch()}>Revisar entrada</button></section>
-
+  if (consulta.isError) return <section className="card p-6"><p role="alert">{extractApiError(consulta.error)}</p><button className="btn-primary mt-4" onClick={() => void consulta.refetch()}>Revisar acceso</button></section>
+  if (!consulta.data) return <section className="card p-6"><p role="alert">No pudimos cargar tus entrenamientos.</p><button className="btn-primary mt-4" onClick={() => void consulta.refetch()}>Reintentar</button></section>
   if (!sesion) return <div className="page-enter mx-auto max-w-4xl space-y-5">
     <h1 className="font-heading text-3xl font-black">Mi entrenamiento</h1>
+    {!consulta.data?.asistencia_activa && <p className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm">Tu acceso está habilitado. La asistencia se registra por separado en recepción.</p>}
     {mensajeError}
     {consulta.data.sesion ? <section className="card space-y-4 p-6"><h2 className="text-xl font-bold">Tienes un entrenamiento iniciado</h2><p>{consulta.data.sesion.workout_day_name}</p><button className="btn-primary min-h-14 w-full" disabled={guardando} onClick={() => void iniciar()}>{guardando ? 'Recuperando…' : 'Continuar entrenamiento'}</button></section> : <>
       <div className="grid gap-4 sm:grid-cols-2">

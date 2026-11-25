@@ -149,7 +149,8 @@ if env.bool('DB_POOL_ENABLED', default=True):
     opciones_bd = DATABASES['default'].setdefault('OPTIONS', {})
     opciones_bd['pool'] = {
         'min_size': env.int('DB_POOL_MIN_SIZE', default=0 if env('VERCEL', default='') else 1),
-        'max_size': env.int('DB_POOL_MAX_SIZE', default=1 if env('VERCEL', default='') else 4),
+        # Una operación larga no debe ocupar la única conexión de todo el proceso.
+        'max_size': env.int('DB_POOL_MAX_SIZE', default=4),
         'timeout': 10,
     }
     # Compatible con conexiones externas que usan un pool transaccional.

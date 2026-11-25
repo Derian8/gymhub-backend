@@ -69,7 +69,9 @@ export function useMemberDashboardQuery(id: number) {
     queryFn: () => membersApi.dashboardSummary(id),
     enabled: !!id,
     staleTime: 30_000,
-    refetchOnWindowFocus: false,
+    // El pago puede confirmarse desde otro dispositivo mientras el cliente espera.
+    refetchInterval: (consulta) => consulta.state.data?.membership_access_allowed === false ? 10_000 : false,
+    refetchOnWindowFocus: 'always',
   })
 }
 

@@ -15,6 +15,7 @@ import { toast } from 'sonner'
 import type { MemberSubscription, ProgressLog } from '@/shared/types'
 import { membersApi } from '../api/membersApi'
 import { attendanceApi } from '@/modules/attendance/api/attendanceApi'
+import { FotoPerfilCliente } from '@/modules/profile/components/FotoPerfilCliente'
 
 const MEMBERSHIP_PERIOD_LABELS: Record<MemberSubscription['recurrence_type'], string> = {
   daily: 'día',
@@ -208,7 +209,8 @@ export function MemberDetailPage() {
         {/* Profile card */}
         <div className="card p-6 space-y-6" data-testid="member-profile-card">
           <div className="flex flex-col items-center text-center gap-3">
-            <Avatar name={member.full_name} photo={member.photo} size="lg" />
+            {isAdmin ? <FotoPerfilCliente clienteId={member.id} nombre={member.full_name} />
+              : <Avatar name={member.full_name} photo={member.photo} size="lg" />}
             <div>
               <h2 className="font-heading font-bold text-xl text-neutral-900 dark:text-white">{member.full_name}</h2>
               <p className="text-sm text-neutral-500">{member.email}</p>

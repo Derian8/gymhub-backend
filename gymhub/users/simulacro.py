@@ -88,7 +88,7 @@ def asegurar_clientes_simulacro():
     return perfiles
 
 
-def preparar_perfiles_simulacro(perfiles, administrador):
+def preparar_perfiles_simulacro(perfiles, administrador, fichas=None):
     from plans.models import TrainingPlan
     from .management.commands.completar_clientes_demo import Command
 
@@ -104,7 +104,7 @@ def preparar_perfiles_simulacro(perfiles, administrador):
         if indice:
             sinteticos.append((indice, perfil))
             continue
-        carga.completar(perfil, administrador, indice % 2)
+        carga.completar(perfil, administrador, indice % 2, fichas_medios=fichas)
         configurar_estado_inicial(perfil, indice)
         if indice == 0:
             completar_historial_principal(perfil)
@@ -118,6 +118,9 @@ def preparar_perfiles_simulacro(perfiles, administrador):
         plan.save(update_fields=['notes', 'start_date', 'end_date', 'publicado_en'])
     if sinteticos:
         preparar_clientes_sinteticos(sinteticos, perfiles[0], administrador)
+    # La selección del principal no cambia los planes de los 99 sintéticos.
+    from .rutina_demo import asignar_rutina_principal
+    asignar_rutina_principal(perfiles[0], administrador)
 
 
 def preparar_clientes_sinteticos(clientes, principal, administrador):
@@ -328,36 +331,63 @@ def completar_historial_principal(perfil):
     from progress.models import ExerciseLog, WorkoutSession
 
     plan = TrainingPlan.objects.get(member=perfil, status='active')
-    dias = list(plan.workout_days.order_by('order'))
+    dias = list(plan.workout_days.prefetch_related('exercises').order_by('order'))
     WorkoutSession.objects.filter(
         member=perfil, trainer_notes='[DEMO DOS CLIENTES] Sesión ficticia',
     ).delete()
     # Doce sesiones A/B/C; la última es C para que el simulacro retome A.
-    for indice, dias_atras in enumerate([28, 26, 24, 22, 20, 18, 16, 14, 12, 10, 6, 2]):
-        momento = timezone.now() - timedelta(days=dias_atras)
+    ahora = timezone.now()
+    momentos = [ahora - timedelta(days=dias_atras)
+                for dias_atras in [28, 26, 24, 22, 20, 18, 16, 14, 12, 10, 6, 2]]
+    asistencias = {
+        asistencia.attendance_date: asistencia
+        for asistencia in Attendance.objects.filter(
+            member=perfil, attendance_date__in=[timezone.localdate(m) for m in momentos],
+        )
+    }
+    nuevas = []
+    modificadas = []
+    for momento in momentos:
+        fecha = timezone.localdate(momento)
+        asistencia = asistencias.get(fecha)
+        if asistencia is None:
+            asistencia = Attendance(member=perfil, attendance_date=fecha)
+            nuevas.append(asistencia)
+            asistencias[fecha] = asistencia
+        else:
+            modificadas.append(asistencia)
+        asistencia.check_in_time = momento
+        asistencia.check_out_time = momento + timedelta(minutes=45)
+        asistencia.notes = f'{MARCA_SIMULACRO} Asistencia histórica ficticia'
+    Attendance.objects.bulk_create(nuevas)
+    if modificadas:
+        Attendance.objects.bulk_update(modificadas, ['check_in_time', 'check_out_time', 'notes'])
+    existentes = set(WorkoutSession.objects.filter(
+        member=perfil, trainer_notes__startswith=f'{MARCA_SIMULACRO} Historial ',
+    ).values_list('trainer_notes', flat=True))
+    sesiones = []
+    registros = []
+    for indice, momento in enumerate(momentos):
         dia = dias[indice % len(dias)]
-        asistencia, _ = Attendance.objects.update_or_create(
-            member=perfil, attendance_date=timezone.localdate(momento),
-            defaults={
-                'check_in_time': momento,
-                'check_out_time': momento + timedelta(minutes=45),
-                'notes': f'{MARCA_SIMULACRO} Asistencia histórica ficticia',
-            },
-        )
-        sesion, creada = WorkoutSession.objects.get_or_create(
-            member=perfil, trainer_notes=f'{MARCA_SIMULACRO} Historial {indice + 1}',
-            defaults={
-                'workout_day': dia, 'attendance': asistencia,
-                'is_completed': True, 'completed_at': momento + timedelta(minutes=45),
-                'overall_feeling': 3 + indice % 3, 'motivo_cierre': 'automatica',
-            },
-        )
-        if not creada:
+        notas = f'{MARCA_SIMULACRO} Historial {indice + 1}'
+        if notas in existentes:
             continue
-        WorkoutSession.objects.filter(pk=sesion.pk).update(started_at=momento)
+        sesion = WorkoutSession(
+            member=perfil, trainer_notes=notas, workout_day=dia,
+            attendance=asistencias[timezone.localdate(momento)],
+            is_completed=True, completed_at=momento + timedelta(minutes=45),
+            overall_feeling=3 + indice % 3, motivo_cierre='automatica',
+        )
+        sesiones.append(sesion)
         for ejercicio in dia.exercises.all():
-            ExerciseLog.objects.create(
+            registros.append(ExerciseLog(
                 session=sesion, exercise=ejercicio, sets_completed=ejercicio.sets,
                 reps_completed=10 if ejercicio.exercise_type == 'strength' else 0,
                 rpe=6 + indice % 3, notes=f'{MARCA_SIMULACRO} Registro ficticio',
-            )
+            ))
+    WorkoutSession.objects.bulk_create(sesiones)
+    for sesion in sesiones:
+        sesion.started_at = sesion.attendance.check_in_time
+    if sesiones:
+        WorkoutSession.objects.bulk_update(sesiones, ['started_at'])
+    ExerciseLog.objects.bulk_create(registros)

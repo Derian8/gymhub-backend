@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowUpRight, CheckCircle2, CircleAlert, Dumbbell, Loader2, LockKeyhole, Quote } from 'lucide-react'
+import { ArrowUpRight, Camera, CheckCircle2, CircleAlert, Dumbbell, Loader2, LockKeyhole, Quote } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuthStore } from '@/shared/store/authStore'
 import { useMemberDashboardQuery, useMemberDetailQuery } from '@/modules/members/hooks/useMembers'
@@ -29,7 +29,7 @@ export function MemberHomePage() {
   const miembroId = usuario?.memberprofile_id ?? 0
   const { data: resumen, isLoading: cargando, isError: errorResumen, refetch: recargar, isFetching: actualizando } = useMemberDashboardQuery(miembroId)
   const { data: miembro } = useMemberDetailQuery(miembroId)
-  const { hasCheckedInToday: entradaConfirmada, isError: errorAsistencia, refetch: revisarEntrada, isFetching: revisandoEntrada } = useMemberAttendanceToday(Boolean(miembroId))
+  const { hasCheckedInToday: entradaConfirmada } = useMemberAttendanceToday(Boolean(miembroId))
   const [fotoFallida, establecerFotoFallida] = useState<string | null>(null)
   const nombre = miembro?.full_name || `${usuario?.first_name || ''} ${usuario?.last_name || ''}`.trim() || 'Miembro PULSO'
   const iniciales = nombre.split(' ').filter(Boolean).slice(0, 2).map((parte) => parte[0]).join('')
@@ -54,10 +54,11 @@ export function MemberHomePage() {
             <div className="flex items-center gap-2.5"><BrandMark size="sm" /><span className="font-heading text-xl font-bold tracking-wide">PULSO</span></div>
             <p className="mt-3 font-heading text-xl font-bold leading-tight">Tu mejor versi&oacute;n <span className="text-primary">empieza aqu&iacute;.</span></p>
           </div>
-          <div className="relative z-10 flex h-20 w-20 shrink-0 items-center justify-center justify-self-center overflow-hidden rounded-2xl border-2 border-white/30 bg-neutral-800 text-2xl font-semibold text-neutral-200">
+          <Link to="/profile" aria-label="Cambiar foto de perfil" className="relative z-10 flex h-20 w-20 shrink-0 items-center justify-center justify-self-center overflow-hidden rounded-2xl border-2 border-white/30 bg-neutral-800 text-2xl font-semibold text-neutral-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
             <span aria-label={`Iniciales de ${nombre}`}>{iniciales}</span>
             {miembro?.photo && fotoFallida !== miembro.photo ? <img src={miembro.photo} alt={`Foto de ${nombre}`} width={80} height={80} className="absolute inset-0 h-full w-full object-cover" onError={() => establecerFotoFallida(miembro.photo)} /> : null}
-          </div>
+            <span className="absolute bottom-0 right-0 rounded-tl-lg bg-neutral-950/80 p-1"><Camera size={14} aria-hidden="true" /></span>
+          </Link>
         </div>
 
         <div className="flex flex-col items-center gap-5 p-5 sm:p-7">
@@ -102,16 +103,15 @@ export function MemberHomePage() {
           {cargando ? <p role="status" className="text-sm text-neutral-600 dark:text-neutral-300">Consultando tu entrenamiento...</p> : errorResumen ? <p className="text-sm text-neutral-600 dark:text-neutral-300">El adelanto estar&aacute; disponible cuando recuperemos la conexi&oacute;n.</p> : (
             <p className="flex items-start gap-2.5 text-sm font-medium text-neutral-800 dark:text-neutral-100"><Dumbbell size={18} className="mt-0.5 shrink-0 text-primary" />{resumen?.today_has_workout ? resumen.resumen_hoy : 'Hoy también cuenta recuperar energía. Revisa tu rutina cuando estés listo.'}</p>
           )}
-          {errorAsistencia && !entradaConfirmada ? (
-            <button type="button" onClick={() => void revisarEntrada()} disabled={revisandoEntrada} className="mt-3 min-h-11 text-sm font-semibold text-primary disabled:opacity-60">{revisandoEntrada ? 'Revisando entrada...' : 'Reintentar confirmar mi entrada'}</button>
-          ) : entradaConfirmada ? (
+          {!cargando && !errorResumen && resumen?.membership_access_allowed === true ? (
             <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p role="status" className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-800 dark:text-emerald-300"><CheckCircle2 size={16} /> Entrada de hoy confirmada</p>
+              <p role="status" className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-800 dark:text-emerald-300"><CheckCircle2 size={16} /> Ejercicios habilitados</p>
               <Link to="/plans/my" className="btn-primary inline-flex min-h-12 items-center justify-center gap-3">Ir a mis ejercicios <ArrowUpRight size={18} /></Link>
             </div>
-          ) : (
-            <p className="mt-3 flex items-start gap-2 text-sm text-neutral-600 dark:text-neutral-300"><LockKeyhole size={15} className="mt-0.5 shrink-0" /> Muestra tu QR en recepci&oacute;n para desbloquear tus ejercicios.</p>
-          )}
+          ) : !cargando && !errorResumen ? <div className="mt-3 space-y-2">
+            <p className="flex items-start gap-2 text-sm text-neutral-600 dark:text-neutral-300"><LockKeyhole size={15} className="mt-0.5 shrink-0" /> Regularizá tu membresía en recepción para habilitar los ejercicios.</p>
+            <button type="button" onClick={() => void recargar()} disabled={actualizando} className="min-h-11 text-sm font-semibold text-primary disabled:opacity-60">{actualizando ? 'Consultando pago...' : 'Ya pagué: revisar acceso'}</button>
+          </div> : null}
         </div>
       </section>
     </div>

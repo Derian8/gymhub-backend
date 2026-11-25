@@ -245,11 +245,6 @@ class WorkoutSessionViewSet(viewsets.ModelViewSet):
                     member=member,
                     attendance_date=timezone.localdate(),
                 ).first()
-            if attendance is None:
-                raise PermissionDenied({
-                    'error': 'Registra tu entrada con “Ver rutina” antes de iniciar la sesión.',
-                    'reason': 'entry_required',
-                })
         else:
             member_id = request.data.get('member_id')
             if not member_id:

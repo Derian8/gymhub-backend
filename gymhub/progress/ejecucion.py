@@ -34,10 +34,9 @@ def entrada_activa(cliente):
     ).first()
 
 
-def exigir_entrada(cliente):
+def validar_acceso_entrenamiento(cliente):
+    """Autoriza por membresía; la asistencia es opcional y solo informativa."""
     entrada = entrada_activa(cliente)
-    if entrada is None:
-        raise PermissionDenied('Confirma tu entrada en recepción antes de entrenar.')
     assert_workout_access(cliente, entrada)
     return entrada
 
@@ -98,9 +97,7 @@ class EntrenamientoClienteView(APIView):
 
     def get(self, request):
         cliente = cliente_actual(request)
-        if not entrada_activa(cliente):
-            return Response({'asistencia_activa': False, 'sesion': None, 'plan': None, 'rutinas': []})
-        exigir_entrada(cliente)
+        entrada = validar_acceso_entrenamiento(cliente)
         sesion = WorkoutSession.objects.filter(member=cliente, is_completed=False).first()
         plan = TrainingPlan.objects.filter(member=cliente, status='active').order_by('-start_date', '-id').first()
         dia = get_today_workout_day(plan)
@@ -109,7 +106,8 @@ class EntrenamientoClienteView(APIView):
             plantilla__esta_activa=True, plantilla__disponible_clientes=True,
         ).select_related('plantilla').prefetch_related('ejercicios__catalogo_ejercicio', 'ejercicios__maquina')
         return Response({
-            'asistencia_activa': True,
+            'acceso_habilitado': True,
+            'asistencia_activa': entrada is not None,
             'sesion': WorkoutSessionSerializer(sesion).data if sesion else None,
             'plan': {'id': dia.id, 'nombre': plan.name, 'bloque': dia.name,
                      'ejercicios': ExerciseSerializer(dia.exercises.order_by('order', 'id'), many=True).data} if dia else None,
@@ -125,7 +123,7 @@ class EntrenamientoClienteView(APIView):
         with transaction.atomic():
             # El mismo bloqueo serializa todos los inicios del cliente.
             type(cliente).objects.select_for_update().get(pk=cliente.pk)
-            entrada = exigir_entrada(cliente)
+            entrada = validar_acceso_entrenamiento(cliente)
             existente = WorkoutSession.objects.filter(member=cliente, is_completed=False).first()
             if existente:
                 return Response(incorporar_sesion(existente))
@@ -270,9 +268,9 @@ class AccionEntrenamientoView(APIView):
             if sesion.is_completed:
                 raise ValidationError('El entrenamiento ya terminó.')
             accion = datos.validated_data['accion']
-            # Pausar o finalizar sigue disponible si recepción ya registró la salida.
+            # El cobro vigente autoriza toda la sesión; la asistencia es solo registro de ingreso.
             if accion not in ('pausar', 'finalizar'):
-                exigir_entrada(cliente)
+                assert_workout_access(cliente, sesion.attendance)
             ejercicio = sesion.detalle_iniciado['prescripcion'][estado['indice']]
             aplicar_accion(sesion, ejercicio, accion)
             estado['revision'] += 1

@@ -1,4 +1,5 @@
 import { TarjetaMembresiaCliente } from '../components/TarjetaMembresiaCliente'
+import { FotoPerfilCliente } from '../components/FotoPerfilCliente'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -75,10 +76,13 @@ export function ProfilePage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
         <section className="card flex flex-col items-center gap-3 p-6 text-center">
-          <Avatar
+          {currentContext === 'cliente' && user.memberprofile_id ? <FotoPerfilCliente
+            clienteId={user.memberprofile_id}
+            nombre={`${user.first_name} ${user.last_name}`.trim() || user.email}
+          /> : <Avatar
             name={`${user.first_name} ${user.last_name}`.trim() || user.email}
             size="lg"
-          />
+          />}
           <div>
             <h2 className="font-heading text-xl font-bold text-neutral-900 dark:text-white">
               {`${user.first_name} ${user.last_name}`.trim() || 'Cuenta sin nombre'}

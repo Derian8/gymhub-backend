@@ -10,6 +10,7 @@ from plans.biblioteca_gimnasio import EJERCICIOS, RUTINAS
 from plans.models import (
     CatalogoEjercicio, Exercise, PlantillaEntrenamiento, TrainingPlan, WorkoutDay,
 )
+from plans.serializers import CatalogoEjercicioSerializer
 from progress.models import ExerciseLog, ProgressLog, WorkoutSession
 
 MARCA_RECURRENTE = '[DEMO RECURRENTE]'
@@ -47,6 +48,10 @@ def completar_cliente_recurrente(perfil, administrador):
             identificador_origen__in=[dato[0] for dato in EJERCICIOS.values()],
         )
     }
+    copias_catalogo = {
+        identificador: dict(CatalogoEjercicioSerializer(ficha).data)
+        for identificador, ficha in catalogo.items()
+    }
     plantillas = {
         plantilla.nombre: plantilla
         for plantilla in PlantillaEntrenamiento.objects.filter(
@@ -67,17 +72,21 @@ def completar_cliente_recurrente(perfil, administrador):
             modo_ejecucion='cycle', plantilla_origen=plantillas.get(rutina['nombre']),
             notes=f'{MARCA_RECURRENTE} Programa finalizado y actividad ficticia de demostración.',
         )
+        bloques = list(rutina['bloques'])
+        dias_nuevos = [WorkoutDay(
+            plan=plan, name=nombre, day_label=chr(65 + orden), order=orden,
+        ) for orden, (nombre, _) in enumerate(bloques)]
+        WorkoutDay.objects.bulk_create(dias_nuevos)
         dias = []
-        for orden, (nombre, filas) in enumerate(rutina['bloques']):
-            dia = WorkoutDay.objects.create(
-                plan=plan, name=nombre, day_label=chr(65 + orden), order=orden,
-            )
+        ejercicios_nuevos = []
+        for dia, (_, filas) in zip(dias_nuevos, bloques):
             ejercicios = []
             for posicion, (clave, series, repeticiones, descanso, segundos) in enumerate(filas):
                 identificador, nombre_ejercicio, grupo = EJERCICIOS[clave]
                 ficha = catalogo.get(identificador)
-                ejercicio = Exercise.objects.create(
+                ejercicio = Exercise(
                     workout_day=dia, catalogo_ejercicio=ficha,
+                    detalle_catalogo_asignado=copias_catalogo.get(identificador, {}),
                     name=nombre_ejercicio, muscle_group=grupo,
                     exercise_type='timed' if segundos else 'strength',
                     sets=series, reps_range=repeticiones,
@@ -88,8 +97,10 @@ def completar_cliente_recurrente(perfil, administrador):
                     video_url=ficha.video_url if ficha else '',
                     imagen_referencia_url=(ficha.animacion_url or ficha.imagen_url) if ficha else '',
                 )
+                ejercicios_nuevos.append(ejercicio)
                 ejercicios.append((identificador, ejercicio))
             dias.append((dia, ejercicios))
+        Exercise.objects.bulk_create(ejercicios_nuevos)
         fechas = [
             inicio + timedelta(days=(numero // 3) * 7 + [2, 4, 6][numero % 3])
             for numero in range(24)

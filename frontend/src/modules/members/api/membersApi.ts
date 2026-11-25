@@ -112,4 +112,18 @@ export const membersApi = {
     const { data } = await apiClient.patch(`/api/members/${id}/`, payload)
     return data
   },
+
+  guardarFoto: async (id: number, archivo: File): Promise<MemberProfile> => {
+    const datos = new FormData()
+    datos.append('photo', archivo)
+    const { data } = await apiClient.patch(`/api/members/${id}/foto/`, datos, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    return data
+  },
+
+  quitarFoto: async (id: number): Promise<MemberProfile> => {
+    const { data } = await apiClient.delete(`/api/members/${id}/foto/`)
+    return data
+  },
 }

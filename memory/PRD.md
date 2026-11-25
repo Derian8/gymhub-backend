@@ -130,10 +130,12 @@ mantienen su uso independiente.
 
 ## Ejecución de rutinas del cliente
 
-Con una entrada de hoy sin salida registrada, «Mi entrenamiento» permite seguir
-el siguiente bloque del plan o elegir una rutina libre. El administrador habilita
-esta última opción con «Disponible como rutina libre para clientes» al editar la
-rutina; las existentes permanecen privadas hasta habilitarlas explícitamente.
+Con una membresía vigente, «Mi entrenamiento» permite seguir el siguiente bloque
+del plan o elegir una rutina libre inmediatamente después de confirmar el pago.
+El QR registra la asistencia por separado y no bloquea los ejercicios. El
+administrador habilita esta última opción con «Disponible como rutina libre para
+clientes» al editar la rutina; las existentes permanecen privadas hasta
+habilitarlas explícitamente.
 La ejecución libre se guarda en el historial sin adelantar el plan asignado.
 
 El administrador configura series, repeticiones o segundos de trabajo, descanso

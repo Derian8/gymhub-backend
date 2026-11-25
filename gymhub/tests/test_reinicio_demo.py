@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 import pytest
 from django.core.management import call_command
+from django.db import OperationalError
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -89,6 +90,29 @@ def test_fallo_revierte_borrado(admin_client, escenario):
     assert Attendance.objects.filter(pk=asistencia.pk).exists()
     assert not TrainingPlan.objects.exists()
     assert not AuditLog.objects.filter(action_type='reiniciar_demo').exists()
+
+
+@pytest.mark.django_db
+def test_segundo_reinicio_responde_conflicto_sin_modificar_datos(admin_client, escenario):
+    demo, _ = escenario
+    asistencia = Attendance.objects.create(member=demo.memberprofile)
+    causa = Exception('lock not available')
+    causa.sqlstate = '55P03'
+    error = OperationalError('lock not available')
+    error.__cause__ = causa
+    with patch.object(User.objects, 'select_for_update', side_effect=error):
+        respuesta = admin_client.post('/api/admin/demo/', {'confirmado': True}, format='json')
+    assert respuesta.status_code == 409
+    assert 'en curso' in str(respuesta.data['detail'])
+    assert Attendance.objects.filter(pk=asistencia.pk).exists()
+    assert not AuditLog.objects.filter(action_type='reiniciar_demo').exists()
+
+
+@pytest.mark.django_db
+def test_error_bd_no_se_confunde_con_reinicio_en_curso(admin_client, escenario):
+    with patch.object(User.objects, 'select_for_update', side_effect=OperationalError('sin conexión')):
+        with pytest.raises(OperationalError, match='sin conexión'):
+            admin_client.post('/api/admin/demo/', {'confirmado': True}, format='json')
 
 
 @pytest.mark.django_db

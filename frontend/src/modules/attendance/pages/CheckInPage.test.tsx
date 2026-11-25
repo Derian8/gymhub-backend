@@ -1,5 +1,6 @@
 import { cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useLocation } from 'react-router-dom'
 
 import { renderWithProviders } from '@/test/utils'
 import { CheckInPage } from './CheckInPage'
@@ -10,9 +11,15 @@ const registrarCheckOut = vi.fn()
 const useAttendanceQuery = vi.fn()
 const listarSesiones = vi.fn()
 
+function RutaActual() {
+  const ruta = useLocation()
+  return <output aria-label="Ruta actual">{ruta.pathname}{ruta.search}</output>
+}
+
 vi.mock('../hooks/useAttendance', () => ({
   useCheckInMutation: () => ({
     mutate: registrarCheckIn,
+    mutateAsync: registrarCheckIn,
     isPending: false,
   }),
   useCheckOutMutation: () => ({
@@ -20,6 +27,11 @@ vi.mock('../hooks/useAttendance', () => ({
     isPending: false,
   }),
   useAttendanceQuery: (...args: unknown[]) => useAttendanceQuery(...args),
+}))
+
+vi.mock('../components/AdminQrScanner', () => ({
+  AdminQrScanner: ({ onSubmit }: { onSubmit: (token: string) => Promise<unknown> }) =>
+    <button data-testid="admin-qr-scanner" onClick={() => { void onSubmit('qr-cliente').catch(() => {}) }}>Escanear cliente</button>,
 }))
 
 vi.mock('@/modules/progress/api/progressApi', () => ({
@@ -33,6 +45,19 @@ vi.mock('@/modules/members/hooks/useMembers', () => ({
 }))
 
 describe('CheckInPage', () => {
+  it('redirige a los cobros del cliente cuando el escaneo detecta un pago pendiente', async () => {
+    useAuthStore.setState({ user: {
+      id: 1, email: 'admin@test.com', username: 'admin', first_name: 'Admin',
+      last_name: 'Gym', role: 'admin', is_staff: true, memberprofile_id: null,
+    } })
+    registrarCheckIn.mockRejectedValue({ response: { data: {
+      blocked: true, member_id: 65,
+      message: 'Ignacio Masis tiene un pago pendiente. Registrá el pago para habilitar el acceso.',
+    } } })
+    const vista = renderWithProviders(<><CheckInPage /><RutaActual /></>)
+    await userEvent.click(vista.getByRole('button', { name: 'Escanear cliente' }))
+    await waitFor(() => expect(vista.getByLabelText('Ruta actual')).toHaveTextContent('/billing?member=65'))
+  })
   beforeEach(() => {
     cleanup()
     registrarCheckIn.mockReset()

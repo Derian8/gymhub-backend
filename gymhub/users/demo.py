@@ -1,15 +1,38 @@
 """Escenario reproducible para presentar la aplicación con cuentas demo."""
 from django.conf import settings
-from django.db import transaction
+from django.db import OperationalError, transaction
 from django.db.models import Q
 from django.db.models.functions import Lower
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 
 from .models import MemberProfile
 from .simulacro import DOMINIO_SIMULACRO, GRUPO_SIMULACRO
 
 
 MARCA_RUTINA = '[DEMO] '
+
+
+class ReinicioEnCurso(APIException):
+    status_code = 409
+    default_detail = 'Ya hay un reinicio del simulacro en curso. Esperá a que termine.'
+    default_code = 'reinicio_en_curso'
+
+
+def actualizar_registro_demo(modelo, defaults, **busqueda):
+    registro, creado = modelo.objects.select_for_update().get_or_create(
+        **busqueda, defaults=defaults,
+    )
+    cambios = []
+    if not creado:
+        for campo, valor in defaults.items():
+            if getattr(registro, campo) != valor:
+                setattr(registro, campo, valor)
+                cambios.append(campo)
+        if cambios:
+            cambios.extend(campo.name for campo in modelo._meta.local_concrete_fields
+                           if getattr(campo, 'auto_now', False))
+            registro.save(update_fields=cambios)
+    return registro, creado
 
 
 def perfiles_demo():
@@ -37,9 +60,10 @@ def administrador_demo():
     return administrador
 
 
-def poblar_rutinas_demo(administrador):
+def poblar_rutinas_demo(administrador, fichas=None):
     from .medios_demo import completar_catalogo_demo
-    fichas = completar_catalogo_demo()
+    if fichas is None:
+        fichas = completar_catalogo_demo()
     from plans.models import (
         PlantillaDiaEntrenamiento, PlantillaEjercicio, PlantillaEntrenamiento,
     )
@@ -79,7 +103,7 @@ def poblar_rutinas_demo(administrador):
         ]),
     ]
     for nombre, objetivo, bloques in rutinas:
-        plantilla, _ = PlantillaEntrenamiento.objects.update_or_create(
+        plantilla, _ = actualizar_registro_demo(PlantillaEntrenamiento,
             trainer=administrador, nombre=MARCA_RUTINA + nombre,
             defaults={
                 'descripcion': 'Ejemplo ficticio para demostración. Ajustar con el instructor.',
@@ -89,12 +113,12 @@ def poblar_rutinas_demo(administrador):
             },
         )
         for orden, (titulo, ejercicios) in enumerate(bloques):
-            dia, _ = PlantillaDiaEntrenamiento.objects.update_or_create(
+            dia, _ = actualizar_registro_demo(PlantillaDiaEntrenamiento,
                 plantilla=plantilla, etiqueta_dia='ABCDEFG'[orden],
                 defaults={'nombre': titulo, 'orden': orden},
             )
             for posicion, (ejercicio, grupo, notas, segundos) in enumerate(ejercicios):
-                prescripcion, _ = PlantillaEjercicio.objects.update_or_create(
+                prescripcion, _ = actualizar_registro_demo(PlantillaEjercicio,
                     dia=dia, orden=posicion,
                     defaults={
                         'nombre': ejercicio, 'grupo_muscular': grupo,
@@ -121,7 +145,12 @@ def reiniciar_demo():
     administrador = administrador_demo()
     # Serializa reinicios simultáneos sin reemplazar cuentas ni credenciales.
     from .models import User
-    User.objects.select_for_update().get(pk=administrador.pk)
+    try:
+        User.objects.select_for_update(nowait=True).get(pk=administrador.pk)
+    except OperationalError as exc:
+        if getattr(exc.__cause__, 'sqlstate', None) == '55P03':
+            raise ReinicioEnCurso() from exc
+        raise
     from .simulacro import asegurar_clientes_simulacro, preparar_perfiles_simulacro
     perfiles = asegurar_clientes_simulacro()
     ids = [perfil.pk for perfil in perfiles]
@@ -155,6 +184,8 @@ def reiniciar_demo():
     TokenAccesoQr.objects.filter(cliente_id__in=ids).delete()
     SeguimientoCobro.objects.filter(cliente_id__in=ids).delete()
     Notification.objects.filter(user_id__in=[perfil.user_id for perfil in perfiles]).delete()
-    preparar_perfiles_simulacro(perfiles, administrador)
-    poblar_rutinas_demo(administrador)
+    from .medios_demo import completar_catalogo_demo
+    fichas = completar_catalogo_demo()
+    preparar_perfiles_simulacro(perfiles, administrador, fichas=fichas)
+    poblar_rutinas_demo(administrador, fichas=fichas)
     return [perfil.user.email for perfil in perfiles]

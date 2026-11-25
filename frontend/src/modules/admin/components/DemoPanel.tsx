@@ -2,6 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { adminApi } from '../api/adminApi'
+import { isAxiosError } from 'axios'
+
+function mensajeReinicio(error: Error | null) {
+  if (isAxiosError(error) && error.response?.status === 409) {
+    return 'Ya hay un reinicio del simulacro en curso. Esperá a que termine antes de volver a intentarlo.'
+  }
+  return 'No se pudo confirmar el reinicio del demo. Actualizá la página y comprobá el estado antes de intentarlo de nuevo.'
+}
 
 export function DemoPanel() {
   const consultas = useQueryClient()
@@ -72,7 +80,7 @@ export function DemoPanel() {
             {reinicio.isPending ? 'Reiniciando…' : 'Sí, reiniciar'}
           </button>
         </div>
-        {reinicio.isError && <p role="alert" className="mt-3 text-sm text-red-600">No se pudo reiniciar el demo. Actualizá la página y comprobá el estado antes de intentarlo de nuevo.</p>}
+        {reinicio.isError && <p role="alert" className="mt-3 text-sm text-red-600">{mensajeReinicio(reinicio.error)}</p>}
       </dialog>
     </section>
   )

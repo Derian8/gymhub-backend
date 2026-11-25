@@ -203,6 +203,13 @@ class CheckInView(APIView):
         access = membership_access(member)
         commercial_override = bool(not access['allowed'] and requested_override)
         if not access['allowed'] and not commercial_override:
+            nombre_cliente = member.user.get_full_name() or member.user.email
+            if access['reason'] in ('payment_overdue', 'payment_required'):
+                mensaje = f'{nombre_cliente} tiene un pago pendiente. Registrá el pago para habilitar el acceso.'
+            elif access['reason'] == 'member_inactive':
+                mensaje = f'{nombre_cliente} está inactivo. Revisá su membresía.'
+            else:
+                mensaje = f'{nombre_cliente} no tiene una membresía habilitada.'
             if qr_token and access['reason'] != 'member_inactive':
                 create_qr_membership_block_alert(member, request.user, access)
                 if registro_qr:
@@ -210,6 +217,7 @@ class CheckInView(APIView):
             return Response(
                 {
                     'blocked': True,
+                    'message': mensaje,
                     'reason': access['reason'],
                     'days_overdue': access['days_overdue'],
                     'member_id': member.id,
@@ -349,7 +357,7 @@ class RegenerarQrClienteView(APIView):
 
 
 class MemberRoutineEntryView(APIView):
-    """Valida la membresía y reutiliza la entrada del día para mostrar la rutina."""
+    """Valida la membresía para mostrar la rutina sin registrar una asistencia."""
 
     permission_classes = [IsAuthenticated, IsMember]
     throttle_classes = [CheckInThrottle]
@@ -389,27 +397,24 @@ class MemberRoutineEntryView(APIView):
             member=member,
             attendance_date=timezone.localdate(),
         ).first()
-        if attendance is None:
-            return Response(
-                {
-                    'attendance_required': True,
-                    'message': 'Muestra tu codigo QR a la administracion para registrar tu entrada antes de abrir los ejercicios.',
-                },
-                status=status.HTTP_403_FORBIDDEN,
-            )
 
         from users.audit import registrar_auditoria
         from users.services import get_active_prescription
         registrar_auditoria(
             request.user,
             'routine_view_entry',
-            'Attendance',
-            attendance.id,
+            'Attendance' if attendance else 'MemberProfile',
+            attendance.id if attendance else member.id,
             request=request,
-            details={'member_id': member.id, 'attendance_created': False},
+            details={
+                'member_id': member.id,
+                'attendance_id': attendance.id if attendance else None,
+                'attendance_created': False,
+            },
         )
         return Response({
-            'attendance': AttendanceSerializer(attendance).data,
+            'attendance': AttendanceSerializer(attendance).data if attendance else None,
             'attendance_created': False,
+            'access_enabled': True,
             'prescription': get_active_prescription(member),
         }, status=status.HTTP_200_OK)

@@ -67,7 +67,7 @@ class TestFlujoDemoPorRoles:
         assert trainer_client.get('/api/payment-records/').status_code == status.HTTP_200_OK
         assert trainer_client.get('/api/payment-records/').data['count'] == 0
 
-    def test_ver_rutina_registra_entrada_y_habilita_consulta_directa(
+    def test_ver_rutina_habilita_consulta_directa_sin_registrar_entrada(
         self, member_client, member_profile, trainer_profile, membership_plan, training_plan,
     ):
         crear_membresia_activa(member_profile, trainer_profile, membership_plan)
@@ -77,16 +77,19 @@ class TestFlujoDemoPorRoles:
         visible = member_client.get(f'/api/members/{member_profile.id}/active-prescription/')
 
         assert visible_before_entry.status_code == status.HTTP_200_OK
-        assert opened.status_code == status.HTTP_201_CREATED
-        assert opened.data['attendance_created'] is True
+        assert opened.status_code == status.HTTP_200_OK
+        assert opened.data['attendance'] is None
+        assert opened.data['attendance_created'] is False
+        assert opened.data['access_enabled'] is True
         assert opened.data['prescription']['plan_activo']['id'] == training_plan.id
         assert visible.status_code == status.HTTP_200_OK
-        assert Attendance.objects.filter(member=member_profile).count() == 1
+        assert Attendance.objects.filter(member=member_profile).count() == 0
 
         repeated = member_client.post('/api/member/ver-rutina/', {}, format='json')
         assert repeated.status_code == status.HTTP_200_OK
         assert repeated.data['attendance_created'] is False
-        assert Attendance.objects.filter(member=member_profile).count() == 1
+        assert repeated.data['attendance'] is None
+        assert Attendance.objects.filter(member=member_profile).count() == 0
 
     def test_periodo_de_gracia_permite_entrada(
         self, member_client, member_profile, trainer_profile, membership_plan,
@@ -98,8 +101,9 @@ class TestFlujoDemoPorRoles:
 
         response = member_client.post('/api/member/ver-rutina/', {}, format='json')
 
-        assert response.status_code == status.HTTP_201_CREATED
-        assert Attendance.objects.filter(member=member_profile).exists()
+        assert response.status_code == status.HTTP_200_OK
+        assert response.data['attendance'] is None
+        assert not Attendance.objects.filter(member=member_profile).exists()
 
     def test_mora_fuera_de_gracia_bloquea_y_audita(
         self, member_client, member_profile, trainer_profile, membership_plan,

@@ -85,6 +85,20 @@ def test_dos_reinicios_conservan_biblioteca_medios_y_asignaciones_ajenas(
             '/api/admin/demo/', {'confirmado': True}, format='json',
         )
         assert respuesta.status_code == 200, respuesta.data
+        principal.refresh_from_db()
+        vigente = principal.memberprofile.plans.get(status='active')
+        assert vigente.name == 'Gimnasio · Empuje, tirón y piernas'
+        assert vigente.plantilla_origen.nombre == vigente.name
+        assert list(vigente.workout_days.values_list('name', flat=True)) == [
+            'Empuje', 'Tirón', 'Piernas',
+        ]
+        assert Exercise.objects.filter(workout_day__plan=vigente).count() == 17
+        assert vigente.indice_bloque_actual == 0
+        assert principal.memberprofile.workout_sessions.count() == 84
+        assert principal.memberprofile.progress_logs.count() == 27
+        assert principal.memberprofile.plans.filter(status='archived').count() == 1
+        sintetico = User.objects.get(email='cliente.simulacro001@demo.invalid')
+        assert sintetico.memberprofile.plans.get(status='active').workout_days.first().name == 'Cuerpo completo A'
         for modelo, datos in protegidos.items():
             assert list(modelo.objects.filter(
                 pk__in=[dato['id'] for dato in datos],

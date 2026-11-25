@@ -186,8 +186,14 @@ export function extractApiError(error: unknown): string {
         }
         return data
       }
-      const values = Object.values(data).flat()
-      if (values.length > 0) return String(values[0])
+      for (const campo of ['message', 'error', 'detail']) {
+        if (typeof data[campo] === 'string' && data[campo].trim()) return data[campo]
+      }
+      const mensaje = Object.entries(data)
+        .filter(([campo]) => !['blocked', 'reason', 'days_overdue', 'member_id', 'member_name'].includes(campo))
+        .flatMap(([, valor]) => Array.isArray(valor) ? valor : [valor])
+        .find((valor): valor is string => typeof valor === 'string' && Boolean(valor.trim()))
+      if (mensaje) return mensaje
     }
   }
   if (error && typeof error === 'object' && 'code' in error) {

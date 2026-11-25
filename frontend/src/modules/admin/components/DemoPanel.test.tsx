@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '@/test/utils'
 import { DemoPanel } from './DemoPanel'
 import { adminApi } from '../api/adminApi'
+import { AxiosError, type AxiosResponse } from 'axios'
 
 vi.mock('../api/adminApi', () => ({ adminApi: {
   estadoDemo: vi.fn(), reiniciarDemo: vi.fn(), enviarCorreoDemo: vi.fn(),
@@ -58,8 +59,20 @@ describe('DemoPanel', () => {
     fireEvent.click(esperando)
     expect(adminApi.reiniciarDemo).toHaveBeenCalledTimes(1)
     rechazar(new Error('fallo'))
-    expect(await vista.findByRole('alert')).toHaveTextContent('No se pudo reiniciar')
+    expect(await vista.findByRole('alert')).toHaveTextContent('No se pudo confirmar el reinicio')
     expect(vista.getByRole('dialog')).toBeVisible()
+  })
+
+  it('informa cuando otro reinicio está en curso sin repetirlo', async () => {
+    vi.mocked(adminApi.estadoDemo).mockResolvedValue(estado)
+    vi.mocked(adminApi.reiniciarDemo).mockRejectedValue(new AxiosError(
+      'Conflict', 'ERR_BAD_REQUEST', undefined, undefined, { status: 409 } as AxiosResponse,
+    ))
+    const vista = renderWithProviders(<DemoPanel />)
+    fireEvent.click(await vista.findByRole('button', { name: 'Reiniciar simulacro' }))
+    fireEvent.click(vista.getByRole('button', { name: 'Sí, reiniciar' }))
+    expect(await vista.findByRole('alert')).toHaveTextContent('Ya hay un reinicio del simulacro en curso')
+    expect(adminApi.reiniciarDemo).toHaveBeenCalledTimes(1)
   })
 
   it('envía solo al pulsar la acción con un destinatario habilitado', async () => {

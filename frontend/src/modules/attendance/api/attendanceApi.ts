@@ -9,7 +9,7 @@ export const attendanceApi = {
   regenerarQr: async (clienteId: number): Promise<void> => {
     await apiClient.post(`/api/attendance/clientes/${clienteId}/regenerar-qr/`)
   },
-  openRoutine: async (): Promise<{ attendance: Attendance; attendance_created: boolean; prescription: ActivePrescription }> => {
+  openRoutine: async (): Promise<{ attendance: Attendance | null; attendance_created: boolean; access_enabled: boolean; prescription: ActivePrescription }> => {
     const { data } = await apiClient.post('/api/member/ver-rutina/')
     return data
   },

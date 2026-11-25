@@ -16,7 +16,7 @@ const ejercicio = {
   video_url: 'https://youtu.be/abcdefghijk', technique_notes: 'Controla el movimiento.',
 } as Exercise
 const opcion = { id: 4, nombre: 'Fuerza', bloque: 'Pecho', ejercicios: [ejercicio] }
-const entrada = (): EntradaEntrenamiento => ({ asistencia_activa: true, plan: opcion, rutinas: [opcion], sesion: null })
+const entrada = (): EntradaEntrenamiento => ({ acceso_habilitado: true, asistencia_activa: true, plan: opcion, rutinas: [opcion], sesion: null })
 const sesion = (): WorkoutSession => ({
   id: 10, member: 7, workout_day: 4, attendance: 1, started_at: new Date().toISOString(),
   completed_at: null, is_completed: false, overall_feeling: null, trainer_notes: '', origen: 'plan',
@@ -175,12 +175,14 @@ describe('Ejecución del cliente', () => {
     expect(screen.getByText('Incluye descansos y pausas')).toBeInTheDocument()
   })
 
-  it('bloquea el inicio cuando no hay asistencia abierta', async () => {
+  it('habilita el inicio cuando no hay asistencia abierta pero el pago está vigente', async () => {
     vi.mocked(entrenamientoApi.entrada).mockResolvedValue({ ...entrada(), asistencia_activa: false })
     montar()
-    expect(await screen.findByText('Confirma tu entrada para entrenar')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Iniciar rutina' })).not.toBeInTheDocument()
-    expect(entrenamientoApi.iniciar).not.toHaveBeenCalled()
+    expect(await screen.findByText('Tu acceso está habilitado. La asistencia se registra por separado en recepción.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Seguir mi plan/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Iniciar rutina' }))
+    await screen.findByRole('button', { name: 'Comenzar ejercicio' })
+    expect(entrenamientoApi.iniciar).toHaveBeenCalledWith({ workout_day_id: 4 })
   })
 
   it('permite elegir rutina libre sin plan y muestra la demostración antes de comenzar', async () => {

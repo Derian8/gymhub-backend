@@ -43,6 +43,16 @@ it('muestra la entrada ya registrada sin tratarla como error', async () => {
   expect(screen.getByText('Entrada ya registrada hoy. Puedes escanear al siguiente cliente.')).toBeInTheDocument()
 })
 
+it('muestra el mensaje de pago pendiente recibido del servidor', async () => {
+  const mensaje = 'Ignacio Masis tiene un pago pendiente. Registrá el pago para habilitar el acceso.'
+  const enviar = vi.fn().mockRejectedValue({ response: { data: { blocked: true, message: mensaje } } })
+  render(<AdminQrScanner isSubmitting={false} onSubmit={enviar} />)
+  await waitFor(() => expect(decodificar).toHaveBeenCalledTimes(1))
+  await act(async () => { decodificar.mock.calls[0][2]({ getText: () => 'cliente-a' }) })
+  expect(screen.getByText(mensaje)).toBeInTheDocument()
+  expect(screen.queryByText('true')).not.toBeInTheDocument()
+})
+
 it('libera la cámara al cambiar y vuelve a la trasera al abrir el escáner', async () => {
   localStorage.setItem('pulso-camara-asistencia', 'user')
   const vista = render(<AdminQrScanner isSubmitting={false} onSubmit={vi.fn()} />)

@@ -89,7 +89,8 @@ class Command(BaseCommand):
                 raise CommandError('Cambió un administrador; se revierte la operación.')
             self.stdout.write(self.style.SUCCESS('Completado: exactamente dos clientes demo.'))
 
-    def completar(self, perfil, entrenador, indice):
+    def completar(self, perfil, entrenador, indice, fichas_medios=None):
+        from users.demo import actualizar_registro_demo
         from billing.models import MembershipPlan, MemberSubscription
         from billing.services import (
             create_pending_charge, mark_payment_paid, void_non_collectable_charges,
@@ -124,7 +125,7 @@ class Command(BaseCommand):
         TrainingPlan.objects.filter(member=perfil, is_active=True).exclude(
             pk=plan.pk if plan else None,
         ).update(status='archived', is_active=False, archived_at=timezone.now())
-        plan, _ = TrainingPlan.objects.update_or_create(
+        plan, _ = actualizar_registro_demo(TrainingPlan,
             member=perfil, name=nombre,
             defaults=dict(
                 trainer=entrenador, goal=objetivo, start_date=hoy - timedelta(days=7),
@@ -159,7 +160,7 @@ class Command(BaseCommand):
         dias = []
         codigos = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
         for orden, (titulo, ejercicios) in enumerate(bloques):
-            dia, _ = WorkoutDay.objects.update_or_create(
+            dia, _ = actualizar_registro_demo(WorkoutDay,
                 plan=plan, day_label='ABC'[orden], defaults=dict(
                     name=titulo, order=orden,
                     day_of_week=codigos[(hoy.weekday() + orden * 2) % 7],
@@ -167,7 +168,7 @@ class Command(BaseCommand):
             )
             dias.append(dia)
             for posicion, (nombre_ejercicio, grupo, tecnica) in enumerate(ejercicios):
-                Exercise.objects.update_or_create(
+                actualizar_registro_demo(Exercise,
                     workout_day=dia, order=posicion, defaults=dict(
                         name=nombre_ejercicio, muscle_group=grupo, sets=2 if indice == 0 else 3,
                         exercise_type='timed' if nombre_ejercicio == 'Plancha' else 'strength',
@@ -178,7 +179,7 @@ class Command(BaseCommand):
                     ),
                 )
         from users.medios_demo import reparar_medios_demo
-        reparar_medios_demo(entrenador, [perfil])
+        reparar_medios_demo(entrenador, [perfil], fichas=fichas_medios)
         NutritionProfile.objects.update_or_create(
             training_plan=plan, defaults=dict(
                 goal_type=objetivo, calorie_range_min=1800 if indice == 0 else 2200,

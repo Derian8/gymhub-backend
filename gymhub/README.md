@@ -192,6 +192,12 @@ activo, `CONN_MAX_AGE` es `0`. Para deshabilitarlo, configurar
 `DB_POOL_ENABLED=False`; entonces vuelve a aplicarse `DB_CONN_MAX_AGE`.
 Reconstruir las imagenes backend y workers tras actualizar dependencias.
 
+En Vercel el pool comienza con cero conexiones y admite hasta cuatro por
+proceso (`DB_POOL_MIN_SIZE=0`, `DB_POOL_MAX_SIZE=4`). Una sola conexión
+puede bloquear autenticación y otras peticiones durante un reinicio del demo.
+El reinicio conserva su transacción completa y reconstruye el mismo escenario;
+usa inserciones por lotes y rechaza con HTTP 409 otro reinicio simultáneo.
+
 ## Demo de IA con OpenRouter
 
 Configura `OPENROUTER_API_KEY` (también se acepta `OPEN_ROUTER`),
@@ -240,7 +246,9 @@ Con una entrada de hoy sin salida registrada, «Mi entrenamiento» permite segui
 el siguiente bloque del plan o elegir una rutina libre. El administrador habilita
 esta última opción con «Disponible como rutina libre para clientes» al editar la
 rutina; las existentes permanecen privadas hasta habilitarlas explícitamente.
-La ejecución libre se guarda en el historial sin adelantar el plan asignado.
+La ejecución libre se guarda en el historial sin adelantar el plan asignado. Con
+una membresía vigente, el pago habilita los ejercicios de inmediato; la asistencia
+por QR se registra por separado.
 
 El administrador configura series, repeticiones o segundos de trabajo, descanso
 entre series y descanso opcional entre ejercicios. El cliente ve la demostración
