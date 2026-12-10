@@ -26,6 +26,14 @@ El 10 de diciembre se levantó una copia de desarrollo en `http://localhost:1300
 - La base de pruebas local aislada no es la base publicada. No se han cargado en producción las cuentas ni la rutina personal preparadas localmente; los clientes y entrenadores de muestra tienen contraseñas inutilizables.
 - Bloqueantes antes de publicar: completar las pruebas de roles reales y aislamiento de datos, revisar las otras fallas no relacionadas con el simulacro, revisar las demostraciones, completar las verificaciones del respaldo y preparar una carga para producción que preserve los datos existentes.
 
+### Avance de seguridad — 10 de diciembre de 2026
+
+- Se comprobó que el acceso administrativo demo publicado permitía iniciar sesión. Se creó una cuenta de dueño con contraseña temporal privada y se comprobó el ingreso público antes y después de retirar el acceso demo.
+- La cuenta administrativa demo se desactivó sin borrar su identidad ni sus registros; se registró la acción. El inicio de sesión con ese acceso devuelve 401. La pantalla publicada todavía puede mostrar el botón demo hasta actualizar la interfaz. No se han revisado todas las demás cuentas administrativas ni se ha probado la revocación de sesiones previas.
+- Se tomó un respaldo privado actualizado de la base y se restauró su esquema `public` en PostgreSQL aislado. La recuperación de medios y la validación integral restaurada siguen pendientes.
+- La suite completa más reciente terminó con 477 pruebas aprobadas y 23 fallidas. Algunas corresponden a expectativas del simulacro deshabilitado y otras a roles y flujos que requieren revisión; el resultado no autoriza a considerarla aprobada.
+- Los clientes y entrenadores ficticios, la membresía y la rutina personal continúan únicamente en la base local aislada. Las herramientas de preparación del dueño y retiro del demo son cambios locales aún sin desplegar.
+
 La versión local bloquea la operación HTTP de reinicio del simulacro incluso si la configuración demo estuviera activa. El código existente y sus datos no se eliminan automáticamente; este cambio no afecta la versión publicada hasta que se despliegue.
 
 ## Preparación local posterior
