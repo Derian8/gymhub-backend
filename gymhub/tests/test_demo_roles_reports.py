@@ -48,50 +48,66 @@ class TestFlujoDemoPorRoles:
         assert response.status_code == status.HTTP_201_CREATED
         assert response.data['trainer'] is None
         member_results = member_client.get('/api/membership-plans/').data['results']
-        trainer_results = trainer_client.get('/api/membership-plans/').data['results']
         assert response.data['id'] in {item['id'] for item in member_results}
-        assert trainer_results == []
+        from django.contrib.auth import get_user_model
+        from rest_framework_simplejwt.tokens import RefreshToken
+        entrenador = get_user_model().objects.create_user(
+            username='planes_entrenador_real', email='planes-entrenador@example.invalid', role='trainer',
+        )
+        trainer_client.credentials(HTTP_AUTHORIZATION=f'Bearer {RefreshToken.for_user(entrenador).access_token}')
+        assert trainer_client.get('/api/membership-plans/').status_code == status.HTTP_401_UNAUTHORIZED
 
     def test_entrenador_recibe_estado_sanitizado_sin_finanzas(
         self, trainer_client, trainer_profile, member_profile, membership_plan,
     ):
-        crear_membresia_activa(member_profile, trainer_profile, membership_plan)
+        from django.contrib.auth import get_user_model
+        from rest_framework_simplejwt.tokens import RefreshToken
+        entrenador = get_user_model().objects.create_user(
+            username='recepcion_entrenador_real', email='recepcion-entrenador@example.invalid', role='trainer',
+        )
+        member_profile.trainer_asignado = entrenador
+        member_profile.save(update_fields=['trainer_asignado'])
+        crear_membresia_activa(member_profile, entrenador, membership_plan)
+        trainer_client.credentials(HTTP_AUTHORIZATION=f'Bearer {RefreshToken.for_user(entrenador).access_token}')
 
-        response = trainer_client.get(f'/api/members/{member_profile.id}/')
+        response = trainer_client.get('/api/recepcion/clientes/', {'q': member_profile.user.first_name})
 
         assert response.status_code == status.HTTP_200_OK
-        assert response.data['estado_comercial'] == 'por_vencer'
-        assert 'precio_suscripcion_actual' not in response.data
-        assert 'membresia_actual' not in response.data
-        assert 'membership_plan' not in response.data
-        assert trainer_client.get('/api/payment-records/').status_code == status.HTTP_200_OK
-        assert trainer_client.get('/api/payment-records/').data['count'] == 0
+        registro = next(item for item in response.data['results'] if item['id'] == member_profile.id)
+        assert registro['acceso_permitido'] is True
+        assert set(registro) == {'id', 'nombre', 'correo', 'esta_activo', 'acceso_permitido'}
+        assert trainer_client.get('/api/payment-records/').status_code == status.HTTP_401_UNAUTHORIZED
+        assert trainer_client.get('/api/payment-records/', {'member': member_profile.id}).status_code == status.HTTP_200_OK
 
-    def test_ver_rutina_habilita_consulta_directa_sin_registrar_entrada(
+    def test_rutina_exige_entrada_y_no_crea_asistencias_adicionales(
         self, member_client, member_profile, trainer_profile, membership_plan, training_plan,
     ):
         crear_membresia_activa(member_profile, trainer_profile, membership_plan)
 
         visible_before_entry = member_client.get(f'/api/members/{member_profile.id}/active-prescription/')
+        bloqueada = member_client.post('/api/member/ver-rutina/', {}, format='json')
+        assert bloqueada.status_code == status.HTTP_403_FORBIDDEN
+        assert not Attendance.objects.filter(member=member_profile).exists()
+        asistencia = Attendance.objects.create(member=member_profile)
         opened = member_client.post('/api/member/ver-rutina/', {}, format='json')
         visible = member_client.get(f'/api/members/{member_profile.id}/active-prescription/')
 
         assert visible_before_entry.status_code == status.HTTP_200_OK
         assert opened.status_code == status.HTTP_200_OK
-        assert opened.data['attendance'] is None
+        assert opened.data['attendance']['id'] == asistencia.id
         assert opened.data['attendance_created'] is False
         assert opened.data['access_enabled'] is True
         assert opened.data['prescription']['plan_activo']['id'] == training_plan.id
         assert visible.status_code == status.HTTP_200_OK
-        assert Attendance.objects.filter(member=member_profile).count() == 0
+        assert Attendance.objects.filter(member=member_profile).count() == 1
 
         repeated = member_client.post('/api/member/ver-rutina/', {}, format='json')
         assert repeated.status_code == status.HTTP_200_OK
         assert repeated.data['attendance_created'] is False
-        assert repeated.data['attendance'] is None
-        assert Attendance.objects.filter(member=member_profile).count() == 0
+        assert repeated.data['attendance']['id'] == asistencia.id
+        assert Attendance.objects.filter(member=member_profile).count() == 1
 
-    def test_periodo_de_gracia_permite_entrada(
+    def test_membresia_vencida_no_habilita_rutina_durante_gracia(
         self, member_client, member_profile, trainer_profile, membership_plan,
     ):
         crear_membresia_activa(
@@ -101,8 +117,8 @@ class TestFlujoDemoPorRoles:
 
         response = member_client.post('/api/member/ver-rutina/', {}, format='json')
 
-        assert response.status_code == status.HTTP_200_OK
-        assert response.data['attendance'] is None
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert response.data['reason'] == 'payment_overdue'
         assert not Attendance.objects.filter(member=member_profile).exists()
 
     def test_mora_fuera_de_gracia_bloquea_y_audita(
@@ -148,11 +164,19 @@ class TestFlujoDemoPorRoles:
         assert routine.status_code == status.HTTP_403_FORBIDDEN
         assert session.status_code == status.HTTP_403_FORBIDDEN
 
-    def test_entrenador_no_puede_crear_rutina_para_cliente_bloqueado(
+    def test_entrenador_puede_preparar_borrador_para_cliente_bloqueado(
         self, trainer_client, member_profile, trainer_profile, membership_plan,
     ):
+        from django.contrib.auth import get_user_model
+
+        entrenador = get_user_model().objects.create_user(
+            username='borrador_entrenador_real', email='borrador-entrenador@example.invalid', role='trainer',
+        )
+        member_profile.trainer_asignado = entrenador
+        member_profile.save(update_fields=['trainer_asignado'])
+        trainer_client.force_authenticate(user=entrenador)
         crear_membresia_activa(
-            member_profile, trainer_profile, membership_plan,
+            member_profile, entrenador, membership_plan,
             fin=timezone.localdate() - timedelta(days=20), gracia=7, estado='expired',
         )
         response = trainer_client.post('/api/plans/', {
@@ -165,8 +189,9 @@ class TestFlujoDemoPorRoles:
             'level': 'beginner',
         }, format='json')
 
-        assert response.status_code == status.HTTP_403_FORBIDDEN
-        assert not TrainingPlan.objects.filter(name='Plan bloqueado').exists()
+        assert response.status_code == status.HTTP_201_CREATED
+        assert response.data['status'] == 'draft'
+        assert response.data['is_active'] is False
 
 
 @pytest.mark.django_db
