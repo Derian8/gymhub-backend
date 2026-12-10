@@ -59,7 +59,8 @@ def test_member_dashboard_summary_includes_risk_and_actions(
 
 
 @pytest.mark.django_db
-def test_trainer_overview_returns_members_at_risk(
+def test_solo_admin_accede_al_resumen_global_y_clientes_en_riesgo(
+    admin_client,
     trainer_client,
     trainer_profile,
     membership_plan,
@@ -96,15 +97,20 @@ def test_trainer_overview_returns_members_at_risk(
         status='late',
     )
 
-    response = trainer_client.get('/api/admin/gym-overview/')
+    entrenador = User.objects.create_user(
+        username='riesgo_entrenador_real', email='riesgo-entrenador@example.invalid', role='trainer',
+    )
+    trainer_client.force_authenticate(user=entrenador)
+    assert trainer_client.get('/api/admin/gym-overview/').status_code == 403
+    response = admin_client.get('/api/admin/gym-overview/')
 
     assert response.status_code == 200
     assert 'miembros_en_riesgo' in response.data
-    assert 'payments_overdue' not in response.data
-    assert 'active_subscriptions_count' not in response.data
-    assert 'estimated_mrr' not in response.data
-    assert 'expected_revenue_this_month' not in response.data
-    assert 'late_rate_pct' not in response.data
+    assert 'payments_overdue' in response.data
+    assert 'active_subscriptions_count' in response.data
+    assert 'estimated_mrr' in response.data
+    assert 'expected_revenue_this_month' in response.data
+    assert 'late_rate_pct' in response.data
     assert 'members_without_active_plan' in response.data
     assert 'incomplete_prescriptions' in response.data
     assert 'miembros_sin_plan_activo' in response.data

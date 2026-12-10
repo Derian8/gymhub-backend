@@ -67,6 +67,10 @@ class TestProgressMetrics:
     def test_trainer_cannot_manage_progress_of_other_trainers_member(self, trainer_client, membership_plan):
         from django.contrib.auth import get_user_model
 
+        entrenador = get_user_model().objects.create_user(
+            username='progreso_entrenador_real', email='progreso-entrenador@example.invalid', role='trainer',
+        )
+        trainer_client.force_authenticate(user=entrenador)
         other_trainer_user = get_user_model().objects.create_user(
             username='trainer_otro',
             email='trainer-otro@test.com',
@@ -140,6 +144,12 @@ class TestProgressMetrics:
         assert response.data['bmi'] == 26.5
 
     def test_trainer_progress_list_requires_member_id(self, trainer_client):
+        from django.contrib.auth import get_user_model
+
+        entrenador = get_user_model().objects.create_user(
+            username='lista_progreso_real', email='lista-progreso@example.invalid', role='trainer',
+        )
+        trainer_client.force_authenticate(user=entrenador)
         response = trainer_client.get('/api/progress-logs/')
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST

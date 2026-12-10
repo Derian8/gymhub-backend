@@ -1,5 +1,21 @@
 import pytest
 from rest_framework import status
+from rest_framework.test import APIClient
+
+
+@pytest.fixture
+def trainer_profile(db):
+    from django.contrib.auth import get_user_model
+    return get_user_model().objects.create_user(
+        username='entrenador_real_prueba', email='entrenador-real@example.invalid', role='trainer',
+    )
+
+
+@pytest.fixture
+def trainer_client(trainer_profile):
+    cliente = APIClient()
+    cliente.force_authenticate(user=trainer_profile)
+    return cliente
 
 
 @pytest.mark.django_db
@@ -69,7 +85,7 @@ class TestTrainerClients:
         free_member.is_active = True
         free_member.save(update_fields=['membership_plan', 'is_active'])
 
-        response = trainer_client.get('/api/members/?assignment=unassigned')
+        response = trainer_client.get('/api/entrenador/clientes/?assignment=unassigned')
 
         assert response.status_code == status.HTTP_200_OK
         results = response.data.get('results', response.data)
@@ -111,7 +127,7 @@ class TestTrainerClients:
         other_member.is_active = True
         other_member.save(update_fields=['trainer_asignado', 'membership_plan', 'is_active'])
 
-        response = trainer_client.get('/api/members/?assignment=available')
+        response = trainer_client.get('/api/entrenador/clientes/?assignment=available')
 
         assert response.status_code == status.HTTP_200_OK
         results = response.data.get('results', response.data)
@@ -222,7 +238,7 @@ class TestTrainerClients:
         results = response.data.get('results', response.data)
         assert [profile['training_plan'] for profile in results] == [training_plan.id]
 
-    def test_trainer_can_filter_members_by_prescription_status(self, trainer_client, trainer_profile, membership_plan):
+    def test_filtros_administrativos_no_exponen_clientes_al_entrenador(self, trainer_client, trainer_profile, membership_plan):
         from datetime import date
         from django.contrib.auth import get_user_model
         from plans.models import TrainingPlan
@@ -242,8 +258,7 @@ class TestTrainerClients:
         response = trainer_client.get('/api/members/?prescription_status=sin_plan')
 
         assert response.status_code == status.HTTP_200_OK
-        results = response.data.get('results', response.data)
-        assert any(item['id'] == member.id for item in results)
+        assert response.data['results'] == []
 
         TrainingPlan.objects.create(
             member=member,
@@ -259,5 +274,4 @@ class TestTrainerClients:
         response = trainer_client.get('/api/members/?prescription_status=incompleta')
 
         assert response.status_code == status.HTTP_200_OK
-        results = response.data.get('results', response.data)
-        assert any(item['id'] == member.id for item in results)
+        assert response.data['results'] == []
