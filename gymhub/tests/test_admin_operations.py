@@ -82,7 +82,7 @@ class TestAdminDashboardOperations:
         assert response.data['training']['without_routine_count'] == 1
         assert trainer_client.get('/api/admin/dashboard/').status_code == status.HTTP_200_OK
 
-    def test_late_payment_removes_client_from_current(
+    def test_cobro_vencido_se_muestra_sin_bloquear_membresia_vigente(
         self, admin_client, member_profile, trainer_profile, membership_plan,
     ):
         from billing.models import PaymentRecord, PaymentSchedule
@@ -101,11 +101,11 @@ class TestAdminDashboardOperations:
 
         response = admin_client.get('/api/admin/dashboard/')
 
-        assert response.data['commercial']['current_clients'] == 0
+        assert response.data['commercial']['current_clients'] == 1
         assert response.data['commercial']['overdue_count'] == 1
         assert response.data['payments']['overdue'][0]['member_id'] == member_profile.id
 
-    def test_pending_payment_past_due_is_not_current_even_during_grace(
+    def test_cobro_pendiente_vencido_no_bloquea_membresia_vigente(
         self, admin_client, member_profile, trainer_profile, membership_plan,
     ):
         from billing.models import PaymentRecord, PaymentSchedule
@@ -123,7 +123,7 @@ class TestAdminDashboardOperations:
 
         response = admin_client.get('/api/admin/dashboard/')
 
-        assert response.data['commercial']['current_clients'] == 0
+        assert response.data['commercial']['current_clients'] == 1
         assert response.data['commercial']['overdue_count'] == 1
 
 
@@ -177,6 +177,7 @@ class TestQuickRoutineAssignment:
             workout_day=day,
             name='Ejercicio personalizado',
             muscle_group='legs',
+            imagen_referencia_url='https://example.invalid/demostracion.jpg',
             sets=5,
             reps_range='5-8',
             rest_seconds=120,
@@ -201,6 +202,27 @@ class TestQuickRoutineAssignment:
         assert draft.weeks_duration == 6
         assert draft.end_date == date.today() + timedelta(weeks=6)
         assert exercise.name == 'Ejercicio personalizado'
+
+    def test_asignacion_rechaza_borrador_sin_demostracion(
+        self, admin_client, member_profile, trainer_profile, membership_plan,
+    ):
+        from plans.models import Exercise, TrainingPlan, WorkoutDay
+
+        crear_suscripcion_vigente(member_profile, trainer_profile, membership_plan)
+        draft = TrainingPlan.objects.create(
+            member=member_profile, trainer=trainer_profile, name='Borrador',
+            start_date=date.today(), status='draft', is_active=False,
+        )
+        dia = WorkoutDay.objects.create(plan=draft, name='Día', day_label='A', day_of_week='mon')
+        Exercise.objects.create(workout_day=dia, name='Ejercicio', muscle_group='legs', sets=4, reps_range='8-10')
+        respuesta = admin_client.post('/api/plans/assign-template/', {
+            'source_type': 'draft', 'plan_id': draft.id, 'member_id': member_profile.id,
+            'trainer_id': trainer_profile.id, 'start_date': date.today().isoformat(),
+            'weeks_duration': 6,
+        }, format='json')
+        assert respuesta.status_code == 400
+        draft.refresh_from_db()
+        assert draft.status == 'draft'
 
     def test_admin_copies_finished_plan_without_copying_execution_history(
         self, admin_client, member_profile, trainer_profile, membership_plan,

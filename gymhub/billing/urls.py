@@ -3,7 +3,8 @@ from rest_framework.routers import DefaultRouter
 from .views import (
     MembershipPlanViewSet, MemberMembershipViewSet, MemberSubscriptionViewSet,
     MyMembershipView, PaymentScheduleViewSet, PaymentRecordViewSet,
-    PaymentMethodViewSet, PaymentInstructionViewSet, SeguimientoCobroViewSet
+    PaymentMethodViewSet, PaymentInstructionViewSet, SeguimientoCobroViewSet,
+    SolicitudesAnulacionView, ResolverSolicitudAnulacionView,
 )
 from .cron_views import DailyMembershipMaintenanceView
 from .vistas_correos import ContactarAtrasoView, EstadoCorreosView
@@ -20,6 +21,8 @@ router.register(r'payment-instructions', PaymentInstructionViewSet, basename='pa
 router.register(r'collection-follow-ups', SeguimientoCobroViewSet, basename='collection-follow-up')
 
 urlpatterns = [
+    path('admin/solicitudes-anulacion/', SolicitudesAnulacionView.as_view(), name='solicitudes-anulacion'),
+    path('admin/solicitudes-anulacion/<int:solicitud_id>/resolver/', ResolverSolicitudAnulacionView.as_view(), name='resolver-solicitud-anulacion'),
     path('admin/clientes/<int:cliente_id>/contactar-atraso/', ContactarAtrasoView.as_view(), name='contactar-atraso'),
     path('admin/correos/', EstadoCorreosView.as_view(), name='estado-correos'),
     path(

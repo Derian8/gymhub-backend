@@ -122,6 +122,7 @@ class MemberSubscription(models.Model):
         choices=RECURRENCE_TYPE_CHOICES,
         default='monthly'
     )
+    cobro_mensual_dia_10 = models.BooleanField(default=False)
     grace_period_days = models.PositiveIntegerField(default=7)
     auto_generate_next = models.BooleanField(default=True)
     is_active = models.BooleanField(default=True)
@@ -143,6 +144,10 @@ class MemberSubscription(models.Model):
     class Meta:
         ordering = ['-is_active', '-start_date', '-id']
         constraints = [
+            models.CheckConstraint(
+                condition=Q(cobro_mensual_dia_10=False) | Q(recurrence_type='monthly'),
+                name='cobro_dia_10_requiere_mensual',
+            ),
             models.UniqueConstraint(
                 fields=['member'],
                 condition=Q(is_active=True) & Q(status__in=['pending', 'active', 'expiring', 'suspended']),
@@ -307,6 +312,21 @@ class PaymentRecord(models.Model):
 
     def __str__(self):
         return f"{self.schedule.member} — {self.status} ${self.amount}"
+
+
+class SolicitudAnulacionCobro(models.Model):
+    cobro = models.ForeignKey(PaymentRecord, on_delete=models.PROTECT, related_name='solicitudes_anulacion')
+    solicitante = models.ForeignKey('users.User', on_delete=models.PROTECT, related_name='solicitudes_anulacion')
+    motivo = models.CharField(max_length=500)
+    estado = models.CharField(max_length=16, choices=[('pendiente', 'Pendiente'), ('aprobada', 'Aprobada'), ('rechazada', 'Rechazada')], default='pendiente')
+    creado_en = models.DateTimeField(auto_now_add=True)
+    resuelto_en = models.DateTimeField(null=True, blank=True)
+    resuelto_por = models.ForeignKey('users.User', on_delete=models.PROTECT, null=True, blank=True, related_name='solicitudes_anulacion_resueltas')
+    motivo_resolucion = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        db_table = 'solicitudes_anulacion_cobro'
+        constraints = [models.UniqueConstraint(fields=['cobro'], condition=Q(estado='pendiente'), name='solicitud_anulacion_pendiente_unica')]
 
 
 class PaymentInstruction(models.Model):

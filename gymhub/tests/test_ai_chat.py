@@ -104,12 +104,19 @@ class TestAIChat:
         assert notification.type == 'trainer_message'
         assert notification.message == chat_resp.data['message_text']
 
-    def test_trainer_cannot_send_message_to_foreign_member(self, trainer_client, membership_plan):
+    def test_trainer_cannot_send_message_to_foreign_member(self, membership_plan):
         from datetime import date
         from django.contrib.auth import get_user_model
+        from rest_framework.test import APIClient
         from users.models import MemberProfile
 
         User = get_user_model()
+        entrenador = User.objects.create_user(
+            username='restricted_trainer_ai', email='restricted_trainer_ai@test.com',
+            password='trainer123!', role='trainer',
+        )
+        entrenador_cliente = APIClient()
+        entrenador_cliente.force_authenticate(user=entrenador)
         other_trainer_user = User.objects.create_user(
             username='other_trainer_ai',
             email='other_trainer_ai@test.com',
@@ -129,7 +136,7 @@ class TestAIChat:
         foreign_member.is_active = True
         foreign_member.save()
 
-        send_resp = trainer_client.post(
+        send_resp = entrenador_cliente.post(
             '/api/ai-chat/send-message/',
             {
                 'member_id': foreign_member.id,

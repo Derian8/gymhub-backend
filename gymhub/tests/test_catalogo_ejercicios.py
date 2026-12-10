@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 import json
 
 import pytest
@@ -29,7 +29,7 @@ def test_trainer_can_search_spanish_exercise_catalog(trainer_client):
 
 
 @pytest.mark.django_db
-def test_catalogo_no_ofrece_ejercicios_sin_referencia_visual(trainer_client):
+def test_administrador_puede_encontrar_ejercicios_sin_referencia_visual(trainer_client):
     from plans.models import CatalogoEjercicio
 
     CatalogoEjercicio.objects.create(
@@ -39,7 +39,8 @@ def test_catalogo_no_ofrece_ejercicios_sin_referencia_visual(trainer_client):
     response = trainer_client.get('/api/catalogo-ejercicios/', {'search': 'pendiente'})
 
     assert response.status_code == 200
-    assert response.data['count'] == 0
+    assert response.data['count'] == 1
+    assert response.data['results'][0]['imagen_url'] == ''
 
 
 @pytest.mark.django_db
@@ -135,9 +136,19 @@ def test_cycle_advances_only_when_session_is_completed(
     member_client, member_profile, trainer_profile, membership_plan
 ):
     from attendance.models import Attendance
+    from billing.models import MemberSubscription
     from plans.models import Exercise, TrainingPlan, WorkoutDay
     from progress.models import WorkoutSession
 
+    MemberSubscription.objects.create(
+        member=member_profile, trainer=trainer_profile, plan=membership_plan,
+        membership_name=membership_plan.name, agreed_price=membership_plan.price,
+        start_date=date.today() - timedelta(days=1),
+        current_period_start=date.today() - timedelta(days=1),
+        current_period_end=date.today() + timedelta(days=20),
+        next_billing_date=date.today() + timedelta(days=21),
+        status='active', is_active=True,
+    )
     plan = TrainingPlan.objects.create(
         member=member_profile,
         trainer=trainer_profile,

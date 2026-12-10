@@ -14,7 +14,9 @@ URL = '/api/entrenamiento-cliente/'
 
 @pytest.fixture
 def contexto(member_client, member_user, member_profile, attendance_record, training_plan, mocker):
-    mocker.patch('progress.ejecucion.assert_workout_access')
+    acceso = {'allowed': True, 'reason': None, 'days_overdue': 0}
+    mocker.patch('billing.services.membership_access', return_value=acceso)
+    mocker.patch('attendance.acceso_entrenamiento.membership_access', return_value=acceso)
     member_client.force_authenticate(member_user)
     training_plan.status = 'active'
     training_plan.save()
@@ -35,18 +37,15 @@ def actuar(cliente, sesion, accion, identificador=None):
     }, format='json')
 
 
-def test_pago_vigente_habilita_ejecucion_sin_asistencia(contexto, attendance_record):
+def test_membresia_vigente_sin_asistencia_no_habilita(contexto, attendance_record):
     cliente, dia = contexto
     attendance_record.check_out_time = timezone.now()
     attendance_record.save()
     entrada = cliente.get(URL).data
-    assert entrada['acceso_habilitado'] is True
+    assert entrada['acceso_habilitado'] is False
     assert entrada['asistencia_activa'] is False
     inicio = cliente.post(URL, {'workout_day_id': dia.id})
-    assert inicio.status_code == 201
-    assert inicio.data['attendance'] is None
-    accion = actuar(cliente, inicio.data, 'comenzar')
-    assert accion.status_code == 200
+    assert inicio.status_code == 403
 
 
 def test_fuerza_confirma_serie_y_descansa_sin_cronometrar_trabajo(contexto):

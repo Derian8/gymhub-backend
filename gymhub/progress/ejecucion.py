@@ -35,9 +35,9 @@ def entrada_activa(cliente):
 
 
 def validar_acceso_entrenamiento(cliente):
-    """Autoriza por membresía; la asistencia es opcional y solo informativa."""
+    """Exige membresía vigente y habilitación del día por asistencia o pago."""
     entrada = entrada_activa(cliente)
-    assert_workout_access(cliente, entrada)
+    assert_workout_access(cliente, entrada, exigir_registro_diario=True)
     return entrada
 
 
@@ -97,6 +97,14 @@ class EntrenamientoClienteView(APIView):
 
     def get(self, request):
         cliente = cliente_actual(request)
+        from attendance.acceso_entrenamiento import estado_acceso_entrenamiento
+        acceso = estado_acceso_entrenamiento(cliente)
+        if not acceso['habilitado']:
+            return Response({
+                'acceso_habilitado': False, 'mensaje': acceso['mensaje'],
+                'motivo': acceso['motivo'], 'asistencia_activa': False,
+                'sesion': None, 'plan': None, 'rutinas': [],
+            })
         entrada = validar_acceso_entrenamiento(cliente)
         sesion = WorkoutSession.objects.filter(member=cliente, is_completed=False).first()
         plan = TrainingPlan.objects.filter(member=cliente, status='active').order_by('-start_date', '-id').first()
@@ -268,9 +276,9 @@ class AccionEntrenamientoView(APIView):
             if sesion.is_completed:
                 raise ValidationError('El entrenamiento ya terminó.')
             accion = datos.validated_data['accion']
-            # El cobro vigente autoriza toda la sesión; la asistencia es solo registro de ingreso.
+            # Pausar y finalizar conservan el progreso incluso al perder el acceso.
             if accion not in ('pausar', 'finalizar'):
-                assert_workout_access(cliente, sesion.attendance)
+                assert_workout_access(cliente, sesion.attendance, exigir_registro_diario=True)
             ejercicio = sesion.detalle_iniciado['prescripcion'][estado['indice']]
             aplicar_accion(sesion, ejercicio, accion)
             estado['revision'] += 1

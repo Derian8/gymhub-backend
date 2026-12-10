@@ -18,7 +18,9 @@ export default defineConfig({
     pool: 'forks',
     poolOptions: {
       forks: {
-        singleFork: true,
+        singleFork: false,
+        minForks: 1,
+        maxForks: 2,
       },
     },
     testTimeout: 30000,

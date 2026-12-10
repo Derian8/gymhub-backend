@@ -189,7 +189,7 @@ describe('TrainerDashboard', () => {
     expect(getByTestId('dashboard-unassigned-members-notice')).toHaveTextContent('Miembros nuevos sin asignar: 1')
     expect(getByTestId('dashboard-unassigned-members-link')).toHaveAttribute('href', '/members?assignment=unassigned')
     expect(getByTestId('membership-critical-panel')).toHaveTextContent('Membresías y cobros críticos')
-    expect(getByTestId('membership-critical-panel')).toHaveTextContent('Vencidas')
+    expect(getByTestId('membership-critical-panel')).toHaveTextContent('Membresías inactivas')
     expect(getByTestId('membership-critical-member-10')).toHaveTextContent('Premium mensual')
     expect(getByTestId('membership-critical-member-10')).toHaveTextContent('#90')
     expect(getByTestId('membership-critical-member-10')).toHaveTextContent('₡50 000')

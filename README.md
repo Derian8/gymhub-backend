@@ -1,6 +1,18 @@
 # proyectoappgym
 # ("Backend Django para Gimnasio Miembros Hub – gestión miembros, planes, IA chat")
 
+Para preparar pruebas locales sin usar la base configurada en `.env`, existe `gymhub.settings_piloto_local`: utiliza SQLite local, almacenamiento local, caché y correo en memoria, y no debe desplegarse. Consultar `docs/OPERACION.md` antes de usarlo; no certifica capacidad ni reproduce la infraestructura de producción.
+
+En el código local, una membresía personalizada mensual puede configurarse con vencimiento fijo el día 10. Los pagos tardíos del período conservan esa fecha; la opción no modifica los ciclos existentes.
+
+Las contraseñas temporales generadas al registrar o restablecer un cliente son aleatorias y exigen su cambio antes de usar la aplicación. Se muestran una sola vez en la respuesta administrativa; las claves antiguas deben restablecerse individualmente.
+
+El rol `trainer` está en preparación: en el código local el administrador puede crear cuentas desde Ajustes y asignarlas desde el perfil de un cliente; el registro general sigue sin permitir su creación. El acceso por JWT permite consultar planes, editar borradores, registrar progreso de clientes asignados, registrar asistencia por QR sin excepciones y gestionar cobros individuales. Las demás funciones siguen bloqueadas. Antes del piloto se requieren pruebas integrales.
+
+La vista local de entrenador permite crear borradores semanales, agregar días y ejercicios del catálogo con referencia visual, publicar, iniciar revisiones, compartir plantillas y consultar sesiones de clientes asignados. Las observaciones técnicas se agregan con autor y fecha sin modificar el resultado original de la sesión. Antes del piloto se requieren pruebas integrales.
+
+La biblioteca local comparte las plantillas de entrenadores para que otros puedan aplicarlas a sus clientes asignados; solo su autor o el administrador puede editar la plantilla original.
+
 ## Documentación
 - Guía de contribución: [`AGENTS.md`](/mnt/c/dev/proyectos/proyectoappgym/AGENTS.md)
 - Runbook operativo principal: [`RUNBOOK.md`](/mnt/c/dev/proyectos/proyectoappgym/RUNBOOK.md)
@@ -135,6 +147,7 @@ curl http://localhost:3000/api/members/
 El segundo comando debe responder `401` si no hay sesión; eso confirma que el proxy del frontend llega al backend.
 
 ## Base De Datos
+- Para el piloto con datos reales, configura `DEMO_HABILITADO=False` en el servidor y verifica que el reinicio demo sea rechazado. La plantilla local no cambia el entorno publicado.
 - PostgreSQL vive en Supabase. Usa `DATABASE_URL` con `sslmode=require` o las variables `DB_*` de [`.env.example`](/mnt/c/dev/proyectos/proyectoappgym/.env.example).
 - La contraseña local de Supabase para el despliegue de feria se guarda en `.secrets/supabase-password.txt`; esa carpeta está ignorada por Git y nunca debe subirse ni copiarse al chat.
 - Para aplicaciones Django persistentes, usa el Session Pooler de Supabase y configura `DB_CONN_MAX_AGE`.
@@ -233,8 +246,11 @@ el siguiente bloque del plan o elegir una rutina libre. El administrador habilit
 esta última opción con «Disponible como rutina libre para clientes» al editar la
 rutina; las existentes permanecen privadas hasta habilitarlas explícitamente.
 La ejecución libre se guarda en el historial sin adelantar el plan asignado. Con
-una membresía vigente, el pago habilita los ejercicios de inmediato; la asistencia
-por QR se registra por separado.
+una membresía vigente se exige asistencia de hoy sin salida. Si un pago con
+aplicación «activar» regulariza un acceso bloqueado, habilita los ejercicios solo
+durante ese día en Costa Rica sin repetir el QR. Pagar deuda o anticipar un cobro
+con acceso ya vigente no sustituye la asistencia. La migración `attendance.0008`
+crea `permisos_entrenamiento_pago`, sin alterar pagos ni asistencias existentes.
 
 El administrador configura series, repeticiones o segundos de trabajo, descanso
 entre series y descanso opcional entre ejercicios. El cliente ve la demostración

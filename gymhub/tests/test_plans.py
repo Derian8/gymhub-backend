@@ -13,7 +13,7 @@ def acceso_entrenamiento_vigente(db, request, member_profile, membership_plan, t
     from attendance.models import Attendance
     from billing.models import MemberSubscription
 
-    if request.node.name != 'test_trainer_cannot_create_plan_without_membership':
+    if request.node.name != 'test_administrador_puede_preparar_borrador_sin_membresia':
         MemberSubscription.objects.get_or_create(
             member=member_profile,
             defaults={
@@ -53,7 +53,7 @@ class TestTrainingPlans:
         exercise.refresh_from_db()
         assert exercise.weight_suggestion_unit == 'lb'
 
-    def test_trainer_cannot_create_plan_without_membership(
+    def test_administrador_puede_preparar_borrador_sin_membresia(
         self, trainer_client, member_profile
     ):
         from billing.models import MemberSubscription
@@ -72,7 +72,9 @@ class TestTrainingPlans:
             'is_active': True,
         }, format='json')
 
-        assert resp.status_code == status.HTTP_403_FORBIDDEN
+        assert resp.status_code == status.HTTP_201_CREATED
+        assert resp.data['status'] == 'draft'
+        assert resp.data['is_active'] is False
         assert not MemberSubscription.objects.filter(member=member_profile).exists()
 
     def test_trainer_can_create_plan_without_sending_trainer_field(
@@ -565,7 +567,7 @@ class TestWorkoutSessions:
         assert day_response.status_code == status.HTTP_200_OK
         assert exercise_response.status_code == status.HTTP_200_OK
         assert start_response.status_code == status.HTTP_403_FORBIDDEN
-        assert start_response.data['reason'] == 'entry_required'
+        assert start_response.data['reason'] == 'asistencia_requerida'
 
     def test_member_can_review_active_prescription_without_checking_in(
         self, member_client, member_profile, training_plan

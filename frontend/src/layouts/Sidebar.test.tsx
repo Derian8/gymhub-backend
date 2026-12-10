@@ -3,9 +3,16 @@ import { cleanup, fireEvent } from '@testing-library/react'
 import { renderWithProviders } from '@/test/utils'
 import { useAuthStore } from '@/shared/store/authStore'
 import { Sidebar } from './Sidebar'
+import { useLocation } from 'react-router-dom'
 
 const logoutMock = vi.fn()
 const closeMobileMock = vi.fn()
+const acceso = vi.hoisted(() => ({ habilitado: true, mensaje: 'Registrá tu asistencia.' }))
+vi.mock('@/modules/attendance/hooks/useAccesoEntrenamiento', () => ({ useAccesoEntrenamiento: () => acceso }))
+
+function RutaActual() {
+  return <output aria-label="Ruta actual">{useLocation().pathname}</output>
+}
 
 vi.mock('@/modules/attendance/hooks/useAttendance', () => ({
   useMemberAttendanceToday: () => ({ hasCheckedInToday: false }),
@@ -23,7 +30,23 @@ vi.mock('@/modules/auth/hooks/useAuthMutations', () => ({
 }))
 
 describe('Sidebar', () => {
+  it('bloquea ejercicios mientras el servidor no autorice el día', () => {
+    acceso.habilitado = false
+    const vista = renderWithProviders(<><Sidebar collapsed={false} mobileOpen={true} onToggle={vi.fn()} onCloseMobile={closeMobileMock} /><RutaActual /></>, { route: '/today' })
+    fireEvent.click(vista.getByRole('link', { name: /Ejercicios/ }))
+    expect(vista.getByRole('link', { name: /Ejercicios/ })).toHaveAttribute('aria-disabled', 'true')
+    expect(vista.getByLabelText('Ruta actual')).toHaveTextContent('/today')
+  })
+  it('permite abrir ejercicios desde el menú sin escanear QR', () => {
+    const vista = renderWithProviders(<><Sidebar collapsed={false} mobileOpen={true} onToggle={vi.fn()} onCloseMobile={closeMobileMock} /><RutaActual /></>, { route: '/today' })
+    const ejercicios = vista.getByRole('link', { name: /Ejercicios/ })
+    expect(ejercicios).not.toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(ejercicios)
+    expect(vista.getByLabelText('Ruta actual')).toHaveTextContent('/plans/my')
+    expect(closeMobileMock).toHaveBeenCalledTimes(1)
+  })
   beforeEach(() => {
+    acceso.habilitado = true
     logoutMock.mockReset()
     closeMobileMock.mockReset()
     useAuthStore.setState({

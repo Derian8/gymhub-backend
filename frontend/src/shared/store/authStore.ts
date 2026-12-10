@@ -24,6 +24,7 @@ function getInitialTheme(): Theme {
 export function getAvailableProfiles(user: User | null): PerfilUsuario[] {
   if (!user) return []
   if (user.is_staff || user.role === 'admin') return ['administrador']
+  if (user.role === 'trainer') return ['entrenador']
   if (user.perfiles_disponibles?.length) return user.perfiles_disponibles
   const profiles: PerfilUsuario[] = []
   if (user.memberprofile_id || user.role === 'member') profiles.push('cliente')
@@ -32,6 +33,7 @@ export function getAvailableProfiles(user: User | null): PerfilUsuario[] {
 
 export function getDefaultContext(user: User): PerfilUsuario {
   if (user.is_staff || user.role === 'admin') return 'administrador'
+  if (user.role === 'trainer') return 'entrenador'
   if (user.contexto_predeterminado) return user.contexto_predeterminado
   return 'cliente'
 }

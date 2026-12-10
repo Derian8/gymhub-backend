@@ -3,7 +3,6 @@ from uuid import uuid4
 from django.conf import settings
 from django.core.mail import EmailMessage
 from django.db import transaction
-from django.db.models.deletion import ProtectedError
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.throttling import UserRateThrottle
@@ -11,7 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .audit import registrar_auditoria
-from .demo import perfiles_demo, reiniciar_demo
+from .demo import perfiles_demo
 from .permissions import IsAdministrator
 
 
@@ -34,20 +33,7 @@ class DemoView(APIView):
         })
 
     def post(self, request):
-        if request.data.get('confirmado') is not True:
-            raise ValidationError({'confirmado': 'Confirmá el reinicio del demo.'})
-        try:
-            with transaction.atomic():
-                correos = reiniciar_demo()
-                registrar_auditoria(
-                    request.user, 'reiniciar_demo', 'demo', 'base', request=request,
-                    details={'clientes': correos},
-                )
-        except ProtectedError as exc:
-            raise ValidationError(
-                'Hay registros vinculados de otros clientes; no se modificó el demo.'
-            ) from exc
-        return Response({'detalle': 'Demo reiniciado al estado base.', 'clientes': correos})
+        raise PermissionDenied('El reinicio del simulacro ya no está disponible.')
 
 
 class CorreoDemoThrottle(UserRateThrottle):

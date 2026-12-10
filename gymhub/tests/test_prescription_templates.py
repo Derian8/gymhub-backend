@@ -226,7 +226,7 @@ class TestPrescriptionTemplates:
         assert plantilla.dias_por_semana_sugeridos == 3
         assert plantilla.esta_activa is False
 
-    def test_trainer_can_delete_own_training_template(self, trainer_client, trainer_profile):
+    def test_no_se_elimina_plantilla_para_preservar_historial(self, trainer_client, trainer_profile):
         from plans.models import PlantillaEntrenamiento
 
         plantilla = PlantillaEntrenamiento.objects.create(
@@ -239,8 +239,8 @@ class TestPrescriptionTemplates:
 
         response = trainer_client.delete(f'/api/plan-templates/{plantilla.id}/')
 
-        assert response.status_code == status.HTTP_204_NO_CONTENT
-        assert PlantillaEntrenamiento.objects.filter(id=plantilla.id).exists() is False
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert PlantillaEntrenamiento.objects.filter(id=plantilla.id).exists()
 
     def test_trainer_can_refresh_template_from_active_plan(self, trainer_client, trainer_profile, training_plan):
         from plans.models import (

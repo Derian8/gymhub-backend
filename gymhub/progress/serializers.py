@@ -1,5 +1,29 @@
 from rest_framework import serializers
-from .models import ProgressLog, WorkoutSession, ExerciseLog
+from math import isfinite
+from .models import ProgressLog, WorkoutSession, ExerciseLog, RegistroTecnicoEjercicio
+
+
+class RegistroTecnicoEjercicioSerializer(serializers.ModelSerializer):
+    entrenador_nombre = serializers.SerializerMethodField()
+
+    class Meta:
+        model = RegistroTecnicoEjercicio
+        fields = ('id', 'fecha_registro', 'entrenador_nombre', 'series', 'repeticiones', 'carga', 'unidad_carga', 'esfuerzo', 'notas')
+        read_only_fields = ('id', 'fecha_registro', 'entrenador_nombre')
+
+    def get_entrenador_nombre(self, obj):
+        return obj.entrenador.get_full_name() or obj.entrenador.email
+
+    def validate(self, attrs):
+        if attrs.get('carga') is not None and not isfinite(attrs['carga']):
+            raise serializers.ValidationError({'carga': 'Indica un número válido.'})
+        if not any(attrs.get(campo) is not None for campo in ('series', 'repeticiones', 'carga', 'esfuerzo')) and not attrs.get('notas', '').strip():
+            raise serializers.ValidationError('Indica al menos un dato o una observación.')
+        if attrs.get('carga') is not None and not attrs.get('unidad_carga'):
+            raise serializers.ValidationError({'unidad_carga': 'Indica la unidad de la carga.'})
+        if attrs.get('carga') is None and attrs.get('unidad_carga'):
+            raise serializers.ValidationError({'unidad_carga': 'La unidad requiere una carga.'})
+        return attrs
 
 
 class ProgressLogSerializer(serializers.ModelSerializer):

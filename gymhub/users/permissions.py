@@ -43,6 +43,12 @@ class IsAdministrator(BasePermission):
         )
 
 
+class IsAdministradorOEntrenador(BasePermission):
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(user and user.is_authenticated and (user.is_staff or user.role == 'trainer'))
+
+
 class IsMember(BasePermission):
     """Permite acceso a cualquier cuenta con perfil de cliente."""
 

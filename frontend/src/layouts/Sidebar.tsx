@@ -11,7 +11,7 @@ import { getResolvedContext, useAuthStore } from '@/shared/store/authStore'
 import { useLogoutMutation } from '@/modules/auth/hooks/useAuthMutations'
 import { Avatar } from '@/shared/components/UI'
 import { BrandMark, BrandWordmark, SymbolFrame } from '@/shared/components/Brand'
-import { useMemberAttendanceToday } from '@/modules/attendance/hooks/useAttendance'
+import { useAccesoEntrenamiento } from '@/modules/attendance/hooks/useAccesoEntrenamiento'
 
 interface NavItem {
   label: string
@@ -46,6 +46,11 @@ const memberMoreNav: NavItem[] = [
   { label: 'Ajustes', icon: <Settings size={18} />, to: '/ajustes' },
 ]
 
+const trainerNav: NavItem[] = [
+  { label: 'Recepción', icon: <Users size={18} />, to: '/dashboard/trainer' },
+  { label: 'Mis rutinas', icon: <Dumbbell size={18} />, to: '/trainer/rutinas' },
+]
+
 interface SidebarProps {
   collapsed: boolean
   mobileOpen: boolean
@@ -59,11 +64,9 @@ export function Sidebar({ collapsed, mobileOpen, onToggle, onCloseMobile }: Side
   const [secondaryOpen, setSecondaryOpen] = useState(false)
   const currentContext = getResolvedContext(user, activeContext)
   const isAdmin = currentContext === 'administrador'
-  const { hasCheckedInToday: hasAttendanceToday } = useMemberAttendanceToday(currentContext === 'cliente')
-  const navItems = isAdmin
-    ? adminNav
-    : memberNav.map((item) => item.to === '/plans/my' ? { ...item, disabled: !hasAttendanceToday } : item)
-  const secondaryItems = isAdmin ? adminMoreNav : memberMoreNav
+  const acceso = useAccesoEntrenamiento()
+  const navItems = isAdmin ? adminNav : currentContext === 'entrenador' ? trainerNav : memberNav.map((item) => item.to === '/plans/my' ? { ...item, disabled: !acceso.habilitado } : item)
+  const secondaryItems = isAdmin ? adminMoreNav : currentContext === 'entrenador' ? [] : memberMoreNav
   const secondaryLabel = 'Más'
   const compact = collapsed && !mobileOpen
 
@@ -99,24 +102,18 @@ export function Sidebar({ collapsed, mobileOpen, onToggle, onCloseMobile }: Side
           <NavLink
             key={item.to}
             to={item.to}
-            onClick={(event) => {
-              if (item.disabled) {
-                event.preventDefault()
-                return
-              }
-              onCloseMobile()
-            }}
+            onClick={(evento) => { if (item.disabled) evento.preventDefault(); else onCloseMobile() }}
+            aria-disabled={item.disabled || undefined}
             data-testid={`nav-${item.to.replace('/', '').replace('/', '-')}`}
             className={({ isActive }) =>
               cn(
                 'sidebar-link',
-                isActive && !item.disabled && 'sidebar-link-active',
+                isActive && 'sidebar-link-active',
                 item.disabled && 'cursor-not-allowed opacity-45',
                 compact && 'justify-center px-0',
               )
             }
-            aria-disabled={item.disabled || undefined}
-            title={item.disabled ? 'Disponible después de confirmar tu entrada' : compact ? item.label : undefined}
+            title={item.disabled ? acceso.mensaje : compact ? item.label : undefined}
           >
             <SymbolFrame
               size="sm"

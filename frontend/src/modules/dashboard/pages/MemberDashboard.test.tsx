@@ -10,6 +10,7 @@ vi.mock('@/modules/members/hooks/useMembers', () => ({
   useMemberDashboardQuery: () => ({
     data: {
       payment_status: 'pending',
+      estado_cliente: 'membresia_activa',
       days_until_due: 2,
       days_overdue: null,
       membership_plan_name: 'Semanal',
@@ -206,7 +207,7 @@ describe('MemberDashboard', () => {
     expect(getByTestId('start-session-btn')).toHaveTextContent('Abrir rutina guiada')
     expect(getByTestId('start-session-btn')).toHaveAttribute('href', '/plans/today')
     expect(getByTestId('card-membership')).toHaveTextContent('Semanal')
-    expect(getByTestId('card-membership')).toHaveTextContent('Membresía por vencer')
+    expect(getByTestId('card-membership')).toHaveTextContent('Membresía activa')
     expect(getByTestId('card-membership')).toHaveTextContent('Estado de membresía')
     expect(getByTestId('card-membership')).toHaveTextContent('₡15 000')
     expect(getByTestId('card-membership')).toHaveTextContent('semana')

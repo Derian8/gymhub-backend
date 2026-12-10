@@ -22,6 +22,15 @@ class TokenAccesoQr(models.Model):
         db_table = 'tokens_acceso_qr'
 
 
+class PermisoEntrenamientoPago(models.Model):
+    cliente = models.ForeignKey('users.MemberProfile', on_delete=models.CASCADE)
+    pago = models.OneToOneField('billing.PaymentRecord', on_delete=models.CASCADE)
+    fecha = models.DateField(default=timezone.localdate)
+
+    class Meta:
+        db_table = 'permisos_entrenamiento_pago'
+
+
 class Attendance(models.Model):
     member = models.ForeignKey(
         'users.MemberProfile',

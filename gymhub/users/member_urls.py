@@ -7,6 +7,9 @@ from rest_framework.routers import DefaultRouter
 from .demo_views import CorreoPruebaDemoView, DemoView
 from .views import (
     AdminUserListView,
+    BuscarClientesRecepcionView,
+    ClientesAsignadosEntrenadorView,
+    EntrenadoresAsignacionView,
     MemberViewSet,
     PerfilGimnasioView,
     AdministradorListView,
@@ -17,6 +20,9 @@ router = DefaultRouter()
 router.register(r'members', MemberViewSet, basename='member')
 
 urlpatterns = [
+    path('entrenador/clientes/', ClientesAsignadosEntrenadorView.as_view(), name='clientes-asignados-entrenador'),
+    path('admin/entrenadores-asignacion/', EntrenadoresAsignacionView.as_view(), name='entrenadores-asignacion'),
+    path('recepcion/clientes/', BuscarClientesRecepcionView.as_view(), name='buscar-clientes-recepcion'),
     path('admin/demo/', DemoView.as_view(), name='admin-demo'),
     path('admin/demo/correo-prueba/', CorreoPruebaDemoView.as_view(), name='admin-demo-correo'),
     path('', include(router.urls)),

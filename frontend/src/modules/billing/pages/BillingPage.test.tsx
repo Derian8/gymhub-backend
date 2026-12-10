@@ -9,6 +9,10 @@ const renewMembershipMock = vi.fn()
 const suspendMembershipMock = vi.fn()
 const cancelMembershipMock = vi.fn()
 const markPaymentAsPaidMock = vi.fn()
+const anularCobroMock = vi.fn()
+const resolverAnulacionMock = vi.fn()
+let solicitudesMock: Array<Record<string, unknown>> = []
+let revisarCobro = false
 let subscriptionsMock: Array<Record<string, unknown>> = []
 let membershipsMock: Array<Record<string, unknown>> = []
 let membersMock: Array<Record<string, unknown>> = []
@@ -23,7 +27,7 @@ vi.mock('../hooks/useBilling', () => ({
         { id: 1, schedule: 1, due_date: '2026-03-05', amount: '50.00', paid_at: '2026-03-05T12:00:00Z', status: 'paid', method_used: 1, payment_reference: 'TRX-001', receipt_issued_at: '2026-03-05T12:01:00Z', receipt_number: 'REC-20260305-1', notes: '', days_overdue: 0, plan_name: 'Premium' },
         { id: 2, schedule: 2, due_date: '2026-03-10', amount: '60.00', paid_at: null, status: 'pending', method_used: null, payment_reference: '', receipt_issued_at: null, receipt_number: null, notes: 'Pendiente', days_overdue: 0, plan_name: 'Premium' },
         { id: 3, schedule: 3, due_date: '2026-03-01', paid_at: null, amount: '70.00', status: 'late', method_used: null, payment_reference: '', receipt_issued_at: null, receipt_number: null, notes: '', days_overdue: 5, plan_name: 'Premium' },
-      ].filter((pago) => !params?.outstanding || pago.status !== 'paid').map((pago) => ({ ...pago, vigencia_pago: { inicio: '2026-11-19', fin: '2026-12-18', reinicia: true } })),
+      ].filter((pago) => !params?.outstanding || pago.status !== 'paid').map((pago) => ({ ...pago, revision_sin_asistencias: revisarCobro, vigencia_pago: { inicio: '2026-11-19', fin: '2026-12-18', reinicia: true } })),
     },
     isLoading: false,
   }),
@@ -68,6 +72,9 @@ vi.mock('../hooks/useBilling', () => ({
   useArchiveMembershipPlanMutation: () => ({ mutate: vi.fn(), isPending: false }),
   useUpdateMembershipPlanMutation: () => ({ mutate: vi.fn(), isPending: false }),
   useMarkPaymentAsPaidMutation: () => ({ mutate: markPaymentAsPaidMock, isPending: false, data: pagoConfirmado }),
+  useAnularCobroSinAsistencias: () => ({ mutate: anularCobroMock, isPending: false }),
+  useSolicitudesAnulacion: () => ({ data: { results: solicitudesMock }, isError: false }),
+  useResolverAnulacion: () => ({ mutate: resolverAnulacionMock, isPending: false }),
 }))
 
 vi.mock('@/modules/members/hooks/useMembers', () => ({
@@ -93,6 +100,10 @@ describe('BillingPage', () => {
     suspendMembershipMock.mockReset()
     cancelMembershipMock.mockReset()
     markPaymentAsPaidMock.mockReset()
+    anularCobroMock.mockReset()
+    resolverAnulacionMock.mockReset()
+    solicitudesMock = []
+    revisarCobro = false
     tieneCobroPendiente = false
     pagoConfirmado = undefined
     subscriptionsMock = []
@@ -254,6 +265,21 @@ describe('BillingPage', () => {
     }))
   })
 
+  it('requires day 10 for a fixed monthly membership', () => {
+    const { getByRole, getByTestId, getByLabelText } = renderWithProviders(<BillingPage />, { route: '/billing?member=15' })
+    fireEvent.click(getByTestId('membership-mode-custom'))
+    fireEvent.change(getByTestId('custom-membership-name'), { target: { value: 'Mensual' } })
+    fireEvent.change(getByTestId('custom-membership-price'), { target: { value: '12500' } })
+    fireEvent.click(getByLabelText('Vencimiento fijo el día 10 de cada mes'))
+    fireEvent.change(getByLabelText('Inicio y primer cobro'), { target: { value: '2026-12-11' } })
+    expect(getByRole('button', { name: 'Asignar membresía y crear primer cobro' })).toBeDisabled()
+    fireEvent.change(getByLabelText('Inicio y primer cobro'), { target: { value: '2026-12-10' } })
+    fireEvent.click(getByRole('button', { name: 'Asignar membresía y crear primer cobro' }))
+    expect(createMembershipMock).toHaveBeenCalledWith(expect.objectContaining({
+      agreed_price: '12500', cobro_mensual_dia_10: true, start_date: '2026-12-10',
+    }))
+  })
+
   it('creates a fresh membership when the member only has cancelled history', () => {
     membershipsMock = [
       {
@@ -330,6 +356,32 @@ describe('BillingPage', () => {
     expect(getByText(/no modifica la vigencia/)).toBeInTheDocument()
     fireEvent.click(getByRole('button', { name: 'Confirmar pago de deuda' }))
     expect(markPaymentAsPaidMock).toHaveBeenCalledWith(expect.objectContaining({ id: 3, payload: expect.objectContaining({ aplicacion: 'deuda' }) }), expect.any(Object))
+  })
+
+  it('solicita motivo y confirmación para anular tras revisar', () => {
+    tieneCobroPendiente = true
+    revisarCobro = true
+    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const { getByLabelText, getByRole, getByText } = renderWithProviders(<BillingPage />, { route: '/billing?member=15&payment=3' })
+    expect(getByText(/sin asistencias registradas/)).toBeInTheDocument()
+    const boton = getByRole('button', { name: 'Anular cobro revisado' })
+    expect(boton).toBeDisabled()
+    fireEvent.change(getByLabelText('Motivo de anulación'), { target: { value: 'Revisado con cliente' } })
+    fireEvent.click(boton)
+    expect(anularCobroMock).toHaveBeenCalledWith({ id: 3, motivo: 'Revisado con cliente' })
+    confirmar.mockRestore()
+  })
+
+  it('permite al dueño resolver una solicitud con motivo', () => {
+    solicitudesMock = [{ id: 7, cobro_id: 3, cliente_id: 15, cliente_nombre: 'Cliente prueba', solicitante: 'Entrenador', motivo: 'No asistió' }]
+    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const { getByLabelText, getByRole } = renderWithProviders(<BillingPage />, { route: '/billing' })
+    const boton = getByRole('button', { name: 'Aprobar anulación' })
+    expect(boton).toBeDisabled()
+    fireEvent.change(getByLabelText('Motivo de la decisión'), { target: { value: 'Revisado' } })
+    fireEvent.click(boton)
+    expect(resolverAnulacionMock).toHaveBeenCalledWith({ id: 7, decision: 'aprobar', motivo: 'Revisado' })
+    confirmar.mockRestore()
   })
 
   it('confirma acceso y vencimiento con la respuesta del cobro', () => {

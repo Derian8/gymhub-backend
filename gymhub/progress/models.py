@@ -151,3 +151,25 @@ class ExerciseLog(models.Model):
         if self.minutes_completed is not None:
             return f"{self.exercise.name} — {self.minutes_completed} min"
         return f"{self.exercise.name} — {self.sets_completed}×{self.reps_completed} @ {self.weight_used_kg}kg"
+
+
+class RegistroTecnicoEjercicio(models.Model):
+    """Observación independiente que conserva intacto el resultado de la sesión."""
+
+    registro_ejercicio = models.ForeignKey(
+        ExerciseLog, on_delete=models.PROTECT, related_name='observaciones_tecnicas',
+    )
+    entrenador = models.ForeignKey(
+        'users.User', on_delete=models.PROTECT, related_name='observaciones_tecnicas',
+    )
+    fecha_registro = models.DateTimeField(auto_now_add=True)
+    series = models.PositiveSmallIntegerField(null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(100)])
+    repeticiones = models.PositiveSmallIntegerField(null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(1000)])
+    carga = models.FloatField(null=True, blank=True, validators=[MinValueValidator(0)])
+    unidad_carga = models.CharField(max_length=2, choices=[('kg', 'kg'), ('lb', 'lb')], blank=True)
+    esfuerzo = models.PositiveSmallIntegerField(null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(10)])
+    notas = models.TextField(blank=True, max_length=2000)
+
+    class Meta:
+        db_table = 'registros_tecnicos_ejercicio'
+        ordering = ['-fecha_registro', '-id']

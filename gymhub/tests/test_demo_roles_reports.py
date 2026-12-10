@@ -210,6 +210,11 @@ class TestReportesAdministrativos:
         assert duplicate.status_code == status.HTTP_400_BAD_REQUEST
         assert overview.data['alerts'][0]['follow_up_id'] == created.data['id']
         assert overview.data['alerts'][0]['follow_up_status'] == 'en_seguimiento'
+        from django.contrib.auth import get_user_model
+        entrenador = get_user_model().objects.create_user(
+            username='seguimiento_entrenador_real', email='seguimiento-entrenador@example.invalid', role='trainer',
+        )
+        trainer_client.force_authenticate(user=entrenador)
         assert trainer_client.post('/api/collection-follow-ups/', {
             'cliente': member_profile.id,
         }).status_code == status.HTTP_403_FORBIDDEN
@@ -261,4 +266,9 @@ class TestReportesAdministrativos:
         assert pdf['Content-Type'] == 'application/pdf'
         assert csv_response.status_code == status.HTTP_200_OK
         assert csv_response['Content-Type'].startswith('text/csv')
+        from django.contrib.auth import get_user_model
+        entrenador = get_user_model().objects.create_user(
+            username='reportes_entrenador_real', email='reportes-entrenador@example.invalid', role='trainer',
+        )
+        trainer_client.force_authenticate(user=entrenador)
         assert trainer_client.get(f'/api/admin/reports/overview/{params}').status_code == status.HTTP_403_FORBIDDEN

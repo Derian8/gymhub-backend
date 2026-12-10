@@ -3,7 +3,7 @@
 // ============================================================
 
 // --- Auth ---
-export type PerfilUsuario = 'administrador' | 'cliente'
+export type PerfilUsuario = 'administrador' | 'cliente' | 'entrenador'
 
 export interface User {
   id: number
@@ -11,7 +11,7 @@ export interface User {
   username: string
   first_name: string
   last_name: string
-  role: 'admin' | 'member'
+  role: 'admin' | 'member' | 'trainer'
   is_staff: boolean
   memberprofile_id: number | null
   requiere_cambio_contrasena?: boolean
@@ -108,6 +108,7 @@ export interface MemberMembershipSummary {
 
 export interface MemberMembership {
   estado_cliente?: EstadoCliente
+  cobro_mensual_dia_10?: boolean
   id: number
   member: number
   membership_plan: number | null
@@ -323,6 +324,9 @@ export type QuickRoutineAssignmentPayload = {
 )
 
 export interface MemberDashboardSummary {
+  entrenamiento_habilitado?: boolean
+  motivo_acceso_entrenamiento?: string
+  mensaje_acceso_entrenamiento?: string
   estado_cliente?: EstadoCliente
   payment_status: 'paid' | 'pending' | 'late' | null
   days_until_due: number | null
@@ -1059,6 +1063,9 @@ export interface PaymentSchedule {
 }
 
 export interface PaymentRecord {
+  revision_sin_asistencias?: boolean
+  periodo_inicio?: string | null
+  periodo_fin?: string | null
   comprobante_correo?: { estado: string; destinatario: string }
   vigencia_pago?: { inicio: string; fin: string; reinicia: boolean } | null
   membresia_confirmada?: { can_check_in: boolean; end_date: string | null; estado_cliente: string }

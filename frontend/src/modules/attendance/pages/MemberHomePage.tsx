@@ -103,14 +103,14 @@ export function MemberHomePage() {
           {cargando ? <p role="status" className="text-sm text-neutral-600 dark:text-neutral-300">Consultando tu entrenamiento...</p> : errorResumen ? <p className="text-sm text-neutral-600 dark:text-neutral-300">El adelanto estar&aacute; disponible cuando recuperemos la conexi&oacute;n.</p> : (
             <p className="flex items-start gap-2.5 text-sm font-medium text-neutral-800 dark:text-neutral-100"><Dumbbell size={18} className="mt-0.5 shrink-0 text-primary" />{resumen?.today_has_workout ? resumen.resumen_hoy : 'Hoy también cuenta recuperar energía. Revisa tu rutina cuando estés listo.'}</p>
           )}
-          {!cargando && !errorResumen && resumen?.membership_access_allowed === true ? (
+          {!cargando && !errorResumen && resumen?.entrenamiento_habilitado === true ? (
             <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <p role="status" className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-800 dark:text-emerald-300"><CheckCircle2 size={16} /> Ejercicios habilitados</p>
               <Link to="/plans/my" className="btn-primary inline-flex min-h-12 items-center justify-center gap-3">Ir a mis ejercicios <ArrowUpRight size={18} /></Link>
             </div>
           ) : !cargando && !errorResumen ? <div className="mt-3 space-y-2">
-            <p className="flex items-start gap-2 text-sm text-neutral-600 dark:text-neutral-300"><LockKeyhole size={15} className="mt-0.5 shrink-0" /> Regularizá tu membresía en recepción para habilitar los ejercicios.</p>
-            <button type="button" onClick={() => void recargar()} disabled={actualizando} className="min-h-11 text-sm font-semibold text-primary disabled:opacity-60">{actualizando ? 'Consultando pago...' : 'Ya pagué: revisar acceso'}</button>
+            <p className="flex items-start gap-2 text-sm text-neutral-600 dark:text-neutral-300"><LockKeyhole size={15} className="mt-0.5 shrink-0" /> {resumen?.mensaje_acceso_entrenamiento || 'Registrá tu asistencia en recepción para habilitar los ejercicios.'}</p>
+            <button type="button" onClick={() => void recargar()} disabled={actualizando} className="min-h-11 text-sm font-semibold text-primary disabled:opacity-60">{actualizando ? 'Consultando acceso...' : 'Revisar acceso'}</button>
           </div> : null}
         </div>
       </section>

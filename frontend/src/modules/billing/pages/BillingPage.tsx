@@ -7,6 +7,9 @@ import { ContactarAtraso } from '../components/ContactarAtraso'
 import { ArrowDown, ArrowRight, ArrowUp, ArrowUpDown, Banknote, CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, CreditCard, History, ReceiptText, RotateCcw, Search, UserPlus, Users, Wallet } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
+  useAnularCobroSinAsistencias,
+  useSolicitudesAnulacion,
+  useResolverAnulacion,
   useCancelMemberMembershipMutation,
   useArchiveMembershipPlanMutation,
   useCreateMembershipPlanMutation,
@@ -71,6 +74,7 @@ function emptyMembershipForm() {
     start_date: today,
     notes: '',
     auto_renew: true,
+    cobro_mensual_dia_10: false,
   }
 }
 
@@ -185,6 +189,7 @@ export function BillingPage() {
   const cancelMembership = useCancelMemberMembershipMutation(memberIdNumber)
   const resumeMembership = useResumeMemberMembershipMutation(memberIdNumber)
   const markPaymentAsPaid = useMarkPaymentAsPaidMutation(memberIdNumber)
+  const anularCobro = useAnularCobroSinAsistencias(memberIdNumber)
   const [membershipForm, setMembershipForm] = useState(emptyMembershipForm)
   const selectedPayment = outstanding?.results.find((record) => record.id === requestedPaymentId) ?? outstanding?.results[0]
 
@@ -208,9 +213,10 @@ export function BillingPage() {
     setMembershipForm((current) => ({ ...current, membership_plan: String(activePlans[0].id) }))
   }, [activeMembership, membershipForm.membership_plan, membershipForm.mode, activePlans])
 
-  const canSubmitMembership = membershipForm.mode === 'catalog_plan'
+  const configuracionFijaValida = !membershipForm.cobro_mensual_dia_10 || (membershipForm.mode === 'custom' && membershipForm.recurrence_type === 'monthly' && membershipForm.start_date.slice(-2) === '10')
+  const canSubmitMembership = configuracionFijaValida && (membershipForm.mode === 'catalog_plan'
     ? Boolean(activePlans.length && membershipForm.membership_plan)
-    : Boolean(membershipForm.membership_name.trim() && membershipForm.agreed_price)
+    : Boolean(membershipForm.membership_name.trim() && membershipForm.agreed_price))
 
   const handleMembershipSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -246,6 +252,7 @@ export function BillingPage() {
       start_date: membershipForm.start_date,
       auto_renew: membershipForm.auto_renew,
       notes: membershipForm.notes,
+      cobro_mensual_dia_10: membershipForm.cobro_mensual_dia_10,
     })
   }
 
@@ -270,6 +277,8 @@ export function BillingPage() {
           <span className="flex items-center gap-2 font-heading text-lg font-bold text-neutral-900 dark:text-white">{overview ? formatCurrency(overview.commercial.due_soon_amount) : '—'} <ArrowRight size={17} /></span>
         </button>
       </div>}
+
+      {!memberId && <SolicitudesAnulacion />}
 
       {!memberId && (
         <div className="pestanas-pagos mb-6" role="tablist" aria-label="Secciones de pagos" onKeyDown={(evento) => {
@@ -317,6 +326,8 @@ export function BillingPage() {
         onSelectPayment={(id) => { const next = new URLSearchParams(searchParams); next.set('payment', String(id)); setSearchParams(next, { replace: true }); setPaymentDraft({ payment_reference: '', notes: '', method: 'cash' }) }}
         onMarkPaid={() => { if (!selectedPayment) return; markPaymentAsPaid.mutate({ id: selectedPayment.id, payload: paymentDraft }, { onSuccess: () => { setPaymentDraft({ payment_reference: '', notes: '', method: 'cash' }); const next = new URLSearchParams(searchParams); next.delete('payment'); setSearchParams(next, { replace: true }) } }) }}
         isSubmitting={markPaymentAsPaid.isPending}
+        onAnular={(motivo) => { if (selectedPayment) anularCobro.mutate({ id: selectedPayment.id, motivo }) }}
+        isAnulando={anularCobro.isPending}
       />}
 
       {memberId && markPaymentAsPaid.data?.member_id === memberIdNumber && markPaymentAsPaid.data?.membresia_confirmada?.can_check_in && (
@@ -346,6 +357,7 @@ export function BillingPage() {
                   <p className="text-sm text-neutral-600 dark:text-neutral-300">
                     Recurrencia: <span className="font-semibold text-neutral-900 dark:text-white">{RECURRENCE_TYPE_LABELS[activeMembership.recurrence_type]}</span>
                   </p>
+                  {activeMembership.cobro_mensual_dia_10 && <p className="text-sm text-neutral-600 dark:text-neutral-300">Vencimiento fijo: <span className="font-semibold text-neutral-900 dark:text-white">día 10 de cada mes</span></p>}
                   <p className="text-sm text-neutral-600 dark:text-neutral-300">
                     Próximo cobro: <span className="font-semibold text-neutral-900 dark:text-white">{activeMembership.next_payment ? formatDate(activeMembership.next_payment.due_date) : 'Sin cobro pendiente'}</span>
                   </p>
@@ -405,7 +417,7 @@ export function BillingPage() {
                       type="button"
                       className={membershipForm.mode === 'catalog_plan' ? 'btn-primary' : 'btn-secondary'}
                       data-testid="membership-mode-catalog"
-                      onClick={() => setMembershipForm((current) => ({ ...current, mode: 'catalog_plan' }))}
+                      onClick={() => setMembershipForm((current) => ({ ...current, mode: 'catalog_plan', cobro_mensual_dia_10: false }))}
                     >
                       Membresía del catálogo
                     </button>
@@ -456,7 +468,7 @@ export function BillingPage() {
                             className="input"
                             data-testid="custom-membership-recurrence"
                             value={membershipForm.recurrence_type}
-                            onChange={(event) => setMembershipForm({ ...membershipForm, recurrence_type: event.target.value as MemberSubscription['recurrence_type'] })}
+                            onChange={(event) => setMembershipForm({ ...membershipForm, recurrence_type: event.target.value as MemberSubscription['recurrence_type'], cobro_mensual_dia_10: event.target.value === 'monthly' && membershipForm.cobro_mensual_dia_10 })}
                           >
                             {Object.entries(RECURRENCE_TYPE_LABELS).map(([value, label]) => (
                               <option key={value} value={value}>{label}</option>
@@ -488,6 +500,8 @@ export function BillingPage() {
                     <span className="text-xs font-medium text-neutral-500">Inicio y primer cobro</span>
                     <input className="input" type="date" value={membershipForm.start_date} onChange={(event) => setMembershipForm({ ...membershipForm, start_date: event.target.value })} required />
                   </label>
+                  {membershipForm.mode === 'custom' && membershipForm.recurrence_type === 'monthly' && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={membershipForm.cobro_mensual_dia_10} onChange={(event) => setMembershipForm({ ...membershipForm, cobro_mensual_dia_10: event.target.checked })} />Vencimiento fijo el día 10 de cada mes</label>}
+                  {!configuracionFijaValida && <p role="alert" className="text-sm text-amber-600">El ciclo fijo requiere una membresía personalizada mensual y una fecha inicial que sea día 10.</p>}
                   <textarea className="input min-h-24" placeholder="Notas comerciales" value={membershipForm.notes} onChange={(event) => setMembershipForm({ ...membershipForm, notes: event.target.value })} />
                   <label className="flex items-center gap-2 text-sm text-neutral-600 dark:text-neutral-300">
                     <input type="checkbox" checked={membershipForm.auto_renew} onChange={(event) => setMembershipForm({ ...membershipForm, auto_renew: event.target.checked })} />
@@ -583,7 +597,25 @@ function MembershipActions({
   )
 }
 
-function CobroPendiente({ records, selectedPayment, isLoading, draft, onDraftChange, onSelectPayment, onMarkPaid, isSubmitting }: {
+function SolicitudesAnulacion() {
+  const { data, isError } = useSolicitudesAnulacion()
+  const resolver = useResolverAnulacion()
+  const [motivos, setMotivos] = useState<Record<number, string>>({})
+  if (isError) return <p role="alert" className="mb-4 text-sm text-red-600">No se pudieron cargar las solicitudes de anulación.</p>
+  if (!data?.results.length) return null
+  return <section className="card mb-6 p-5" aria-label="Solicitudes de anulación">
+    <h2 className="font-heading text-lg font-bold">Solicitudes de anulación</h2>
+    {data.results.map((solicitud) => <div key={solicitud.id} className="mt-4 border-t border-neutral-200 pt-4 dark:border-neutral-800">
+      <p className="font-semibold">{solicitud.cliente_nombre} · cobro #{solicitud.cobro_id}</p>
+      <p className="text-sm text-neutral-500">Solicita {solicitud.solicitante}: {solicitud.motivo}</p>
+      <Link className="text-sm text-primary" to={`/billing?member=${solicitud.cliente_id}&payment=${solicitud.cobro_id}`}>Revisar cobro</Link>
+      <label className="mt-2 block text-sm">Motivo de la decisión<input className="input mt-1" maxLength={500} value={motivos[solicitud.id] || ''} onChange={(event) => setMotivos({ ...motivos, [solicitud.id]: event.target.value })} /></label>
+      <div className="mt-2 flex gap-2">{(['aprobar', 'rechazar'] as const).map((decision) => <button key={decision} type="button" className="btn-secondary" disabled={!motivos[solicitud.id]?.trim() || resolver.isPending} onClick={() => { if (window.confirm(`¿Confirmas ${decision} esta solicitud?`)) resolver.mutate({ id: solicitud.id, decision, motivo: motivos[solicitud.id].trim() }) }}>{decision === 'aprobar' ? 'Aprobar anulación' : 'Rechazar solicitud'}</button>)}</div>
+    </div>)}
+  </section>
+}
+
+function CobroPendiente({ records, selectedPayment, isLoading, draft, onDraftChange, onSelectPayment, onMarkPaid, isSubmitting, onAnular, isAnulando }: {
   records: PaymentRecord[]
   selectedPayment?: PaymentRecord
   isLoading: boolean
@@ -592,11 +624,14 @@ function CobroPendiente({ records, selectedPayment, isLoading, draft, onDraftCha
   onSelectPayment: (id: number) => void
   onMarkPaid: () => void
   isSubmitting: boolean
+  onAnular: (motivo: string) => void
+  isAnulando: boolean
 }) {
   const [allowAdvance, setAllowAdvance] = useState(false)
+  const [motivo, setMotivo] = useState('')
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Costa_Rica', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
   const isScheduled = Boolean(selectedPayment && selectedPayment.due_date > today)
-  useEffect(() => setAllowAdvance(false), [selectedPayment?.id])
+  useEffect(() => { setAllowAdvance(false); setMotivo('') }, [selectedPayment?.id])
   return <section className="card mb-8 overflow-hidden" data-testid="pending-payment">
     <div className="border-b border-neutral-200 p-5 dark:border-neutral-800 sm:p-6">
       <p className="label-base">Paso 1 · Cobro</p>
@@ -613,6 +648,7 @@ function CobroPendiente({ records, selectedPayment, isLoading, draft, onDraftCha
         <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-5 dark:border-neutral-800 dark:bg-neutral-900">
           <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-sm text-neutral-500">{isScheduled ? 'Próximo monto' : 'Monto a cobrar'}</p><p className="mt-1 font-heading text-3xl font-bold text-neutral-900 dark:text-white">{formatCurrency(selectedPayment.amount)}</p></div><Badge variant={selectedPayment.days_overdue > 0 || selectedPayment.status === 'late' ? 'error' : isScheduled ? 'neutral' : 'warning'}>{selectedPayment.days_overdue > 0 || selectedPayment.status === 'late' ? 'Vencido' : isScheduled ? 'Programado' : 'Pendiente'}</Badge></div>
           <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2"><div><span className="text-neutral-500">Membresía</span><p className="font-semibold text-neutral-900 dark:text-white">{selectedPayment.plan_name || 'Membresía'}</p></div><div><span className="text-neutral-500">Fecha de cobro</span><p className="font-semibold text-neutral-900 dark:text-white">{formatDate(selectedPayment.due_date)}</p></div></div>
+          {selectedPayment.revision_sin_asistencias && <div className="mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm"><p className="font-semibold">Revisar: sin asistencias registradas en este período</p>{selectedPayment.periodo_inicio && selectedPayment.periodo_fin && <p>Período: {formatDate(selectedPayment.periodo_inicio)} al {formatDate(selectedPayment.periodo_fin)}</p>}<p className="mt-1">Confirma si el cliente asistió sin registrar entrada. El cobro permanece pendiente hasta que decidas.</p><label className="mt-3 block">Motivo de anulación<input className="input mt-1" value={motivo} maxLength={500} onChange={(event) => setMotivo(event.target.value)} /></label><button type="button" className="btn-secondary mt-2" disabled={!motivo.trim() || isAnulando} onClick={() => { if (window.confirm('¿Confirmas anular este cobro después de revisar el período?')) onAnular(motivo.trim()) }}>Anular cobro revisado</button></div>}
         </div>
       </div>
       {isScheduled && !allowAdvance ? <div className="flex flex-col justify-center gap-3 rounded-2xl border border-neutral-200 p-5 dark:border-neutral-800"><p className="text-sm text-neutral-600 dark:text-neutral-300">Vence el <strong>{formatDate(selectedPayment.due_date)}</strong>. Puedes recibir este pago antes si el cliente lo solicita.</p><button type="button" className="btn-secondary" onClick={() => setAllowAdvance(true)}>Cobrar por adelantado</button></div> : <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); onMarkPaid() }}>

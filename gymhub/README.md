@@ -1,5 +1,19 @@
 # Gimnasio Miembros Hub — Backend API
 
+`gymhub.settings_piloto_local` prepara una base SQLite y medios locales independientes para pruebas; usa correo y caché en memoria, desactiva Resend y demostración, y no está destinada a publicarse ni a pruebas de capacidad. Ver `docs/OPERACION.md` en la raíz antes de usarla.
+
+`POST /api/member-memberships/` admite `cobro_mensual_dia_10` para ciclos mensuales iniciados el día 10. Es opcional, no modifica membresías existentes y no puede cambiarse después del alta. El pago de un período ya terminado no puede activar la membresía sin revisar el cobro o crear el del período actual. Requiere la migración de cobros 0015.
+
+El registro y el restablecimiento generan una contraseña temporal aleatoria. El indicador individual exige cambiarla antes de acceder a otras funciones, aun si la antigua configuración global estaba desactivada. Las claves existentes no se sustituyen automáticamente.
+
+El rol `trainer` está en preparación: el registro general rechaza su creación. Un administrador puede crear cuentas mediante `POST /api/admin/entrenadores-asignacion/` y asignarlas a clientes; el alta genera una contraseña temporal y obliga a cambiarla. La autenticación JWT permite consultar planes, editar borradores, consultar o registrar progreso de clientes asignados, registrar asistencia por QR sin excepciones y gestionar cobros individuales; las demás rutas operativas siguen bloqueadas. Antes del piloto se requieren pruebas integrales.
+
+La biblioteca permite compartir las plantillas creadas por entrenadores y aplicarlas a clientes asignados, sin conceder edición de la plantilla original ni acceso al historial de clientes ajenos.
+
+La consulta `GET /api/workout-sessions/?member_id=...` permite al entrenador leer sesiones de clientes asignados; la lista requiere el identificador del cliente. La consulta detallada también filtra por asignación y el acceso de entrenador a esas sesiones es de solo lectura.
+
+`GET` y `POST /api/exercise-logs/{id}/observaciones/` permiten al administrador o entrenador asignado consultar y añadir observaciones técnicas a un ejercicio realizado. Son entradas independientes con autor y fecha, no alteran el registro de ejecución y no admiten edición o borrado por la API. Requieren la migración de progreso 0008.
+
 ## Stack
 La demo pública usa Django en Vercel con Supabase PostgreSQL y Storage privado.
 Ver [Retorno a Vercel y Supabase](../docs/RETORNO_VERCEL_SUPABASE.md) para variables,
@@ -110,6 +124,8 @@ docker compose exec backend pytest tests/ -v
 ```
 
 ## Variables de entorno clave
+
+En el piloto con clientes reales, configura `DEMO_HABILITADO=False` y verifica el bloqueo del reinicio demo en el servidor. Cambiar la plantilla local no actualiza producción.
 
 | Variable | Descripción |
 |----------|-------------|
@@ -247,8 +263,11 @@ el siguiente bloque del plan o elegir una rutina libre. El administrador habilit
 esta última opción con «Disponible como rutina libre para clientes» al editar la
 rutina; las existentes permanecen privadas hasta habilitarlas explícitamente.
 La ejecución libre se guarda en el historial sin adelantar el plan asignado. Con
-una membresía vigente, el pago habilita los ejercicios de inmediato; la asistencia
-por QR se registra por separado.
+una membresía vigente se exige asistencia de hoy sin salida. Si un pago con
+aplicación «activar» regulariza un acceso bloqueado, habilita los ejercicios solo
+durante ese día en Costa Rica sin repetir el QR. Pagar deuda o anticipar un cobro
+con acceso ya vigente no sustituye la asistencia. La migración `attendance.0008`
+crea `permisos_entrenamiento_pago`, sin alterar pagos ni asistencias existentes.
 
 El administrador configura series, repeticiones o segundos de trabajo, descanso
 entre series y descanso opcional entre ejercicios. El cliente ve la demostración

@@ -4,6 +4,7 @@ import { membersApi } from '../api/membersApi'
 import { QUERY_KEYS } from '@/shared/constants/queryKeys'
 import { extractApiError } from '@/shared/lib/utils'
 import { progressApi } from '@/modules/progress/api/progressApi'
+import { useEffect } from 'react'
 
 interface MembersParams {
   assignment?: 'mine' | 'unassigned' | 'available'
@@ -64,13 +65,29 @@ export function useMemberDetailQuery(id: number) {
 }
 
 export function useMemberDashboardQuery(id: number) {
+  const consultas = useQueryClient()
+  useEffect(() => {
+    if (!id) return
+    let temporizador: number
+    const programar = () => {
+      const fecha = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Costa_Rica', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+      const medianoche = Date.parse(`${fecha}T00:00:00-06:00`) + 86_400_000
+      temporizador = window.setTimeout(() => {
+        void consultas.invalidateQueries({ queryKey: QUERY_KEYS.MEMBER_DASHBOARD(id) })
+        void consultas.invalidateQueries({ queryKey: ['entrenamiento-cliente'] })
+        programar()
+      }, Math.max(0, medianoche - Date.now()) + 50)
+    }
+    programar()
+    return () => window.clearTimeout(temporizador)
+  }, [consultas, id])
   return useQuery({
     queryKey: QUERY_KEYS.MEMBER_DASHBOARD(id),
     queryFn: () => membersApi.dashboardSummary(id),
     enabled: !!id,
     staleTime: 30_000,
     // El pago puede confirmarse desde otro dispositivo mientras el cliente espera.
-    refetchInterval: (consulta) => consulta.state.data?.membership_access_allowed === false ? 10_000 : false,
+    refetchInterval: (consulta) => consulta.state.data?.entrenamiento_habilitado === false ? 5000 : false,
     refetchOnWindowFocus: 'always',
   })
 }

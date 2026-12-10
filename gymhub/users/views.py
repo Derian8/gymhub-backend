@@ -26,6 +26,7 @@ from .models import ConfiguracionSistema, MemberProfile, PerfilGimnasio
 from .audit import registrar_auditoria
 from .permissions import (
     IsAdministrator,
+    IsAdministradorOEntrenador,
     IsMember,
     tiene_perfil_administrador,
     usa_contexto_cliente,
@@ -49,10 +50,50 @@ from .services import (
 User = get_user_model()
 
 
+class BuscarClientesRecepcionView(APIView):
+    permission_classes = [IsAuthenticated, IsAdministradorOEntrenador]
+
+    def get(self, request):
+        from billing.services import membership_access
+
+        busqueda = request.query_params.get('q', '').strip()
+        if len(busqueda) < 2:
+            return Response({'results': []})
+        clientes = MemberProfile.objects.select_related('user').prefetch_related('subscriptions').filter(
+            Q(user__first_name__icontains=busqueda)
+            | Q(user__last_name__icontains=busqueda)
+            | Q(user__email__icontains=busqueda)
+        ).order_by('user__first_name', 'user__last_name', 'id')[:20]
+        return Response({'results': [{
+            'id': cliente.id,
+            'nombre': cliente.user.get_full_name() or cliente.user.email,
+            'correo': cliente.user.email,
+            'esta_activo': cliente.is_active,
+            'acceso_permitido': membership_access(cliente)['allowed'],
+        } for cliente in clientes]})
+
+
 class PaginacionClientes(PageNumberPagination):
     page_size = 20
     page_size_query_param = 'page_size'
     max_page_size = 100
+
+
+class ClientesAsignadosEntrenadorView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if request.user.role != 'trainer' or request.user.is_staff:
+            raise PermissionDenied('Se requiere una cuenta de entrenador.')
+        clientes = MemberProfile.objects.filter(
+            trainer_asignado=request.user,
+        ).select_related('user').order_by('user__first_name', 'user__last_name', 'id')
+        paginador = PaginacionClientes()
+        pagina = paginador.paginate_queryset(clientes, request, view=self)
+        return paginador.get_paginated_response([{
+            'id': cliente.id,
+            'nombre': cliente.user.get_full_name() or cliente.user.email,
+        } for cliente in pagina])
 
 
 class LoginThrottle(AnonRateThrottle):
@@ -291,12 +332,8 @@ class ChangePasswordView(APIView):
         return Response({'message': 'Contraseña actualizada correctamente.'})
 
 
-def _temporary_password(last_name, birth_date):
-    first_surname = next((part for part in last_name.strip().split() if part), '')
-    first_surname = ''.join(character for character in first_surname if character.isalnum())
-    if not first_surname or not birth_date:
-        raise ValueError('El primer apellido y la fecha de nacimiento son obligatorios.')
-    return f'{first_surname}{birth_date.year}'
+def _temporary_password():
+    return secrets.token_urlsafe(18)
 
 
 def _unique_username(email):
@@ -339,7 +376,7 @@ class MemberViewSet(viewsets.ModelViewSet):
         trainer = data['entrenador']
         plan = data.get('plan_membresia')
 
-        password = _temporary_password(data['apellidos'], data['fecha_nacimiento'])
+        password = _temporary_password()
         user = User.objects.create_user(
             email=data['correo_electronico'],
             username=_unique_username(data['correo_electronico']),
@@ -676,11 +713,10 @@ class MemberViewSet(viewsets.ModelViewSet):
                 trainer_profile = User.objects.get(
                     id=trainer_id,
                     is_active=True,
-                    is_staff=True,
-                    role='admin',
+                    role__in=['admin', 'trainer'],
                 )
             except User.DoesNotExist as exc:
-                raise ValidationError({'trainer_id': 'Administrador no encontrado.'}) from exc
+                raise ValidationError({'trainer_id': 'Entrenador no encontrado o inactivo.'}) from exc
         else:
             trainer_profile = _get_administrator(request.user)
             if member.trainer_asignado and member.trainer_asignado_id != trainer_profile.id:
@@ -730,10 +766,7 @@ class MemberViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'], url_path='temporary-password')
     def temporary_password(self, request, pk=None):
         member = self.get_object()
-        try:
-            password = _temporary_password(member.user.last_name, member.birth_date)
-        except ValueError as exc:
-            raise ValidationError({'fecha_nacimiento': str(exc)}) from exc
+        password = _temporary_password()
         member.user.set_password(password)
         member.user.requiere_cambio_contrasena = True
         member.user.is_active = True
@@ -849,6 +882,41 @@ class AdministradorListView(APIView):
             role='admin',
         ).order_by('first_name', 'last_name', 'id')
         return Response(AdministradorAsignacionSerializer(administrators, many=True).data)
+
+
+class EntrenadoresAsignacionView(APIView):
+    """Responsables activos disponibles para asignar desde administración."""
+
+    permission_classes = [IsAuthenticated, IsAdministrator]
+
+    def get(self, request):
+        entrenadores = User.objects.filter(
+            is_active=True, role__in=['admin', 'trainer'],
+        ).order_by('first_name', 'last_name', 'id')
+        return Response(AdministradorAsignacionSerializer(entrenadores, many=True).data)
+
+    @transaction.atomic
+    def post(self, request):
+        contrasena = _temporary_password()
+        nombre = str(request.data.get('first_name') or '').strip()
+        apellido = str(request.data.get('last_name') or '').strip()
+        if not nombre or not apellido:
+            raise ValidationError({'nombre': 'Indica nombre y apellido del entrenador.'})
+        serializer = RegisterSerializer(data={
+            'email': request.data.get('email', ''),
+            'first_name': nombre,
+            'last_name': apellido,
+            'role': 'trainer',
+            'password': contrasena,
+            'password2': contrasena,
+        }, context={'alta_entrenador_autorizada': True})
+        serializer.is_valid(raise_exception=True)
+        entrenador = serializer.save(requiere_cambio_contrasena=True)
+        registrar_auditoria(request.user, 'trainer_created', 'User', entrenador.id, request=request)
+        return Response({
+            'entrenador': UserSerializer(entrenador).data,
+            'contrasena_temporal': contrasena,
+        }, status=status.HTTP_201_CREATED)
 
 
 class AdminUserListView(APIView):

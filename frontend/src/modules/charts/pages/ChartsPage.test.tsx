@@ -234,7 +234,7 @@ describe('ChartsPage', () => {
 
     await waitFor(() => expect(getByTestId('trainer-chart-period')).toBeInTheDocument())
     await user.selectOptions(getByTestId('trainer-chart-period'), '90')
-    await user.selectOptions(getByTestId('trainer-chart-membership'), 'expired')
+    await user.selectOptions(getByTestId('trainer-chart-membership'), 'membresia_inactiva')
     await user.selectOptions(getByTestId('trainer-chart-followup'), 'urgent')
     fireEvent.change(getByTestId('trainer-chart-search'), { target: { value: 'Derian' } })
 
@@ -242,7 +242,7 @@ describe('ChartsPage', () => {
       expect(chartsApi.getOverview).toHaveBeenCalledWith(
         expect.objectContaining({
           period: '90',
-          membership_status: 'expired',
+          membership_status: 'membresia_inactiva',
           followup_status: 'urgent',
           search: 'Derian',
         }),

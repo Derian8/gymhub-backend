@@ -5,7 +5,7 @@ import pytest
 from freezegun import freeze_time
 from rest_framework.throttling import SimpleRateThrottle
 
-from billing.models import MemberSubscription, PaymentRecord
+from billing.models import MemberSubscription, PaymentRecord, PaymentSchedule
 from billing.services import initialize_subscription, membership_access
 
 
@@ -81,6 +81,35 @@ def test_pago_anticipado_conserva_dias_pagados(admin_client, member_profile, cre
     assert suscripcion.current_period_start == date(2026, 12, 19)
     assert suscripcion.current_period_end == date(2027, 1, 18)
     assert membership_access(member_profile)['allowed'] is True
+
+
+@pytest.mark.django_db
+def test_deuda_adicional_no_bloquea_vigencia_pagada_y_sigue_visible(
+    admin_client, member_client, member_profile, crear_cobro,
+):
+    suscripcion, pago_actual = crear_cobro(date(2026, 11, 19))
+    assert admin_client.post(f'/api/payment-records/{pago_actual.pk}/mark-paid/').status_code == 200
+    calendario = PaymentSchedule.objects.create(
+        member=member_profile, subscription=suscripcion,
+        due_date=date(2026, 10, 1), period_start=date(2026, 10, 1),
+        period_end=date(2026, 10, 31), is_active=True,
+    )
+    deuda = PaymentRecord.objects.create(schedule=calendario, amount='12000', status='late')
+
+    resumen = member_client.get('/api/my-membership/')
+    assert resumen.status_code == 200
+    assert resumen.data['can_check_in'] is True
+    assert resumen.data['next_payment']['id'] == deuda.id
+    assert resumen.data['next_payment']['status'] == 'late'
+    qr = member_client.get('/api/attendance/qr-token/').data['token']
+    assert admin_client.post('/api/attendance/check-in/', {'qr_token': qr}).status_code == 201
+    deuda.refresh_from_db()
+    assert deuda.status == 'late'
+
+    suscripcion.refresh_from_db()
+    suscripcion.current_period_end = date(2026, 11, 18)
+    suscripcion.save(update_fields=['current_period_end'])
+    assert admin_client.post('/api/attendance/check-in/', {'qr_token': qr}).status_code == 403
 
 
 @pytest.mark.django_db

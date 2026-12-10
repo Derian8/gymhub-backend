@@ -536,7 +536,12 @@ def get_member_dashboard_summary(member):
         else 'Hoy no hay entrenamiento programado; mantén movilidad o recuperación activa.'
     )
 
+    from attendance.acceso_entrenamiento import estado_acceso_entrenamiento
+    acceso_entrenamiento = estado_acceso_entrenamiento(member)
     return {
+        'entrenamiento_habilitado': acceso_entrenamiento['habilitado'],
+        'motivo_acceso_entrenamiento': acceso_entrenamiento['motivo'],
+        'mensaje_acceso_entrenamiento': acceso_entrenamiento['mensaje'],
         'payment_status': risk['payment_status'],
         'days_until_due': risk['days_until_due'],
         'days_overdue': risk['days_overdue'],

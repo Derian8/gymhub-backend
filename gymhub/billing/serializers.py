@@ -70,6 +70,15 @@ class MemberSubscriptionSerializer(EstadoClienteMixin, serializers.ModelSerializ
     def get_access_allowed(self, obj):
         return membership_access(obj.member)['allowed']
 
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        if self.instance and self.instance.cobro_mensual_dia_10 and any(
+            campo in attrs and attrs[campo] != getattr(self.instance, campo)
+            for campo in ('start_date', 'recurrence_type')
+        ):
+            raise serializers.ValidationError('Para cambiar el ciclo, crea otra membresía.')
+        return attrs
+
     def get_days_overdue(self, obj):
         return membership_access(obj.member)['days_overdue']
 
@@ -103,6 +112,7 @@ class MemberMembershipSerializer(EstadoClienteMixin, serializers.ModelSerializer
             'days_remaining', 'can_check_in', 'next_payment', 'last_payment',
             'estado_cliente',
             'recurrence_type', 'grace_period_days',
+            'cobro_mensual_dia_10',
         )
         read_only_fields = (
             'id', 'end_date', 'created_at', 'updated_at', 'cancelled_at',
@@ -118,6 +128,18 @@ class MemberMembershipSerializer(EstadoClienteMixin, serializers.ModelSerializer
         attrs = super().validate(attrs)
         member = attrs.get('member') or getattr(self.instance, 'member', None)
         plan = attrs.get('plan') or getattr(self.instance, 'plan', None)
+        fijo = attrs.get('cobro_mensual_dia_10', getattr(self.instance, 'cobro_mensual_dia_10', False))
+        recurrencia = attrs.get('recurrence_type', getattr(self.instance, 'recurrence_type', None) or (plan.recurrence_type if plan else 'monthly'))
+        inicio = attrs.get('start_date', getattr(self.instance, 'start_date', None))
+        if self.instance and 'cobro_mensual_dia_10' in attrs and fijo != self.instance.cobro_mensual_dia_10:
+            raise serializers.ValidationError({'cobro_mensual_dia_10': 'Para cambiar el ciclo, crea otra membresía.'})
+        if fijo and (recurrencia != 'monthly' or not inicio or inicio.day != 10):
+            raise serializers.ValidationError({'cobro_mensual_dia_10': 'El ciclo fijo requiere recurrencia mensual e inicio un día 10.'})
+        if self.instance and self.instance.cobro_mensual_dia_10 and any(
+            campo in attrs and attrs[campo] != getattr(self.instance, campo)
+            for campo in ('start_date', 'recurrence_type')
+        ):
+            raise serializers.ValidationError('Para cambiar el ciclo, crea otra membresía.')
         if self.instance is None and not plan:
             if not attrs.get('membership_name', '').strip():
                 raise serializers.ValidationError({'membership_name': 'Escribe el nombre de la membresía.'})
@@ -196,6 +218,9 @@ class PaymentScheduleSerializer(serializers.ModelSerializer):
 
 
 class PaymentRecordSerializer(serializers.ModelSerializer):
+    revision_sin_asistencias = serializers.SerializerMethodField()
+    periodo_inicio = serializers.DateField(source='schedule.period_start', read_only=True)
+    periodo_fin = serializers.DateField(source='schedule.period_end', read_only=True)
     vigencia_pago = serializers.SerializerMethodField()
     days_overdue = serializers.SerializerMethodField()
     due_date = serializers.DateField(source='schedule.due_date', read_only=True)
@@ -213,11 +238,28 @@ class PaymentRecordSerializer(serializers.ModelSerializer):
             'status', 'method_used', 'payment_reference',
             'metodo_registrado', 'registrado_por',
             'receipt_issued_at', 'receipt_number', 'notes',
-            'days_overdue', 'plan_name', 'vigencia_pago'
+            'days_overdue', 'plan_name', 'vigencia_pago', 'revision_sin_asistencias',
+            'periodo_inicio', 'periodo_fin'
         )
         read_only_fields = (
             'paid_at', 'receipt_issued_at', 'metodo_registrado', 'registrado_por',
         )
+
+    def get_revision_sin_asistencias(self, obj):
+        from django.utils import timezone
+        calendario = obj.schedule
+        if (obj.status not in ('pending', 'late') or not calendario.is_active
+                or not calendario.period_start or not calendario.period_end
+                or calendario.period_end < calendario.period_start
+                or calendario.period_end >= timezone.localdate()):
+            return False
+        if hasattr(obj, 'tiene_asistencias_periodo'):
+            return not obj.tiene_asistencias_periodo
+        from attendance.models import Attendance
+        return not Attendance.objects.filter(
+            member_id=calendario.member_id,
+            attendance_date__range=(calendario.period_start, calendario.period_end),
+        ).exists()
 
     def get_vigencia_pago(self, obj):
         if obj.status not in ('pending', 'late'):

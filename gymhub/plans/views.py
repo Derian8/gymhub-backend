@@ -25,6 +25,7 @@ from .serializers import (
 )
 from users.permissions import (
     IsAdministrator,
+    IsAdministradorOEntrenador,
     tiene_perfil_administrador,
     usa_contexto_cliente,
 )
@@ -79,6 +80,21 @@ def assert_plan_editable(plan):
         })
 
 
+def assert_ejercicios_con_referencia(dias):
+    for dia in dias:
+        for ejercicio in dia.exercises.select_related('catalogo_ejercicio'):
+            catalogo = ejercicio.detalle_catalogo_asignado or {}
+            referencia = (ejercicio.imagen_referencia_url or ejercicio.video_url
+                          or catalogo.get('imagen_url') or catalogo.get('animacion_url')
+                          or catalogo.get('video_url'))
+            if not referencia and ejercicio.catalogo_ejercicio_id and not catalogo:
+                referencia = (ejercicio.catalogo_ejercicio.imagen_url
+                              or ejercicio.catalogo_ejercicio.animacion_url
+                              or ejercicio.catalogo_ejercicio.video_url)
+            if not referencia:
+                raise ValidationError({'days': f'Agrega una demostración para {ejercicio.name} antes de publicar.'})
+
+
 def assert_member_training_eligible(member):
     from billing.services import membership_access
 
@@ -104,7 +120,9 @@ class TrainingPlanViewSet(viewsets.ModelViewSet):
             assert_member_training_eligible(user.memberprofile)
             return TrainingPlan.objects.filter(member__user=user, status='active')
         queryset = TrainingPlan.objects.select_related('member__user', 'trainer').prefetch_related('workout_days').all()
-        if not user.is_staff and tiene_perfil_administrador(user):
+        if user.role == 'trainer' and not user.is_staff:
+            queryset = queryset.filter(member__trainer_asignado=user)
+        elif not user.is_staff and tiene_perfil_administrador(user):
             trainer_profile = _get_administrator(user)
             queryset = queryset.filter(member__trainer_asignado=trainer_profile)
         elif not user.is_staff:
@@ -125,9 +143,16 @@ class TrainingPlanViewSet(viewsets.ModelViewSet):
             )
         return queryset
 
-    def _assert_member_allowed(self, member):
-        administrador = _get_administrator(self.request.user)
-        assert_member_training_eligible(member)
+    def _assert_member_allowed(self, member, *, exigir_membresia=True):
+        user = self.request.user
+        if user.role == 'trainer' and not user.is_staff:
+            if member.trainer_asignado_id != user.id:
+                raise PermissionDenied('Solo puedes gestionar rutinas de clientes asignados.')
+            administrador = user
+        else:
+            administrador = _get_administrator(user)
+        if exigir_membresia:
+            assert_member_training_eligible(member)
         return administrador
 
     def _deactivate_other_plans(self, member, current_plan):
@@ -140,12 +165,12 @@ class TrainingPlanViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         member = serializer.validated_data['member']
-        trainer_profile = self._assert_member_allowed(member)
+        trainer_profile = self._assert_member_allowed(member, exigir_membresia=False)
         serializer.save(trainer=trainer_profile, status='draft', is_active=False)
 
     def perform_update(self, serializer):
         member = serializer.instance.member
-        self._assert_member_allowed(member)
+        self._assert_member_allowed(member, exigir_membresia=False)
         assert_plan_editable(serializer.instance)
         serializer.save(member=member, status='draft', is_active=False)
 
@@ -153,6 +178,8 @@ class TrainingPlanViewSet(viewsets.ModelViewSet):
         instance.delete()
 
     def get_permissions(self):
+        if self.action in ('create', 'update', 'partial_update', 'publish', 'create_revision', 'save_as_template') and getattr(self.request.user, 'role', None) == 'trainer':
+            return [IsAuthenticated()]
         if self.action in ('create', 'update', 'partial_update', 'destroy', 'create_complete', 'assign_template', 'assignment_state', 'duplicate', 'finish', 'archive', 'summary', 'create_revision', 'publish'):
             return [IsAuthenticated(), IsAdministrator()]
         return [IsAuthenticated()]
@@ -229,7 +256,7 @@ class TrainingPlanViewSet(viewsets.ModelViewSet):
     def save_as_template(self, request, pk=None):
         plan = self.get_object()
         user = request.user
-        trainer_profile = plan.trainer if user.is_staff else _get_administrator(user)
+        trainer_profile = plan.trainer if user.is_staff else user if user.role == 'trainer' else _get_administrator(user)
         if not user.is_staff and plan.member.trainer_asignado_id != trainer_profile.id:
             raise PermissionDenied('Solo puedes convertir en plantilla planes de clientes asignados.')
 
@@ -452,6 +479,8 @@ class TrainingPlanViewSet(viewsets.ModelViewSet):
             source_days = list(plan_source.workout_days.order_by('order').prefetch_related('exercises'))
             if not source_days or any(not list(day.exercises.all()) for day in source_days):
                 raise ValidationError({'plan_id': 'El plan debe tener días y ejercicios completos.'})
+            if source_type == 'draft':
+                assert_ejercicios_con_referencia(source_days)
 
         today = timezone.localdate()
         active_plan = TrainingPlan.objects.filter(
@@ -775,6 +804,7 @@ class TrainingPlanViewSet(viewsets.ModelViewSet):
             raise ValidationError({'days': 'Agrega al menos un día antes de publicar.'})
         if any(not day.exercises.exists() for day in days):
             raise ValidationError({'days': 'Cada día debe tener al menos un ejercicio.'})
+        assert_ejercicios_con_referencia(days)
         with transaction.atomic():
             plan = TrainingPlan.objects.select_for_update().get(pk=plan.pk)
             current = TrainingPlan.objects.select_for_update().filter(
@@ -895,7 +925,9 @@ class WorkoutDayViewSet(viewsets.ModelViewSet):
                 queryset = queryset.filter(plan_id=plan_id)
             return queryset
         queryset = WorkoutDay.objects.select_related('plan__member__trainer_asignado').all()
-        if not user.is_staff and tiene_perfil_administrador(user):
+        if user.role == 'trainer' and not user.is_staff:
+            queryset = queryset.filter(plan__member__trainer_asignado=user)
+        elif not user.is_staff and tiene_perfil_administrador(user):
             trainer_profile = _get_administrator(user)
             queryset = queryset.filter(plan__member__trainer_asignado=trainer_profile)
         elif not user.is_staff:
@@ -909,15 +941,16 @@ class WorkoutDayViewSet(viewsets.ModelViewSet):
         assert_plan_editable(plan)
         user = self.request.user
         if not user.is_staff:
-            trainer_profile = _get_administrator(user)
+            trainer_profile = user if user.role == 'trainer' else _get_administrator(user)
             if plan.member.trainer_asignado_id != trainer_profile.id:
                 raise PermissionDenied('Solo puedes editar días de clientes asignados.')
-        assert_member_training_eligible(plan.member)
         serializer.save()
 
     def perform_update(self, serializer):
         assert_plan_editable(serializer.instance.plan)
-        assert_member_training_eligible(serializer.instance.plan.member)
+        if (self.request.user.role == 'trainer'
+                and serializer.validated_data.get('plan', serializer.instance.plan) != serializer.instance.plan):
+            raise ValidationError({'plan': 'No puedes mover un día a otro plan.'})
         serializer.save()
 
     def perform_destroy(self, instance):
@@ -985,6 +1018,8 @@ class WorkoutDayViewSet(viewsets.ModelViewSet):
             raise PermissionDenied('Solo puedes editar días de clientes asignados.')
 
     def get_permissions(self):
+        if self.action in ('create', 'update', 'partial_update') and getattr(self.request.user, 'role', None) == 'trainer':
+            return [IsAuthenticated()]
         if self.action in ('create', 'update', 'partial_update', 'destroy', 'duplicate'):
             return [IsAuthenticated(), IsAdministrator()]
         return [IsAuthenticated()]
@@ -1035,7 +1070,9 @@ class ExerciseViewSet(viewsets.ModelViewSet):
                 workout_day__plan__status='active',
             )
         queryset = Exercise.objects.select_related('workout_day__plan__member__trainer_asignado').all()
-        if not user.is_staff and tiene_perfil_administrador(user):
+        if user.role == 'trainer' and not user.is_staff:
+            queryset = queryset.filter(workout_day__plan__member__trainer_asignado=user)
+        elif not user.is_staff and tiene_perfil_administrador(user):
             trainer_profile = _get_administrator(user)
             queryset = queryset.filter(workout_day__plan__member__trainer_asignado=trainer_profile)
         elif not user.is_staff:
@@ -1047,15 +1084,16 @@ class ExerciseViewSet(viewsets.ModelViewSet):
         assert_plan_editable(workout_day.plan)
         user = self.request.user
         if not user.is_staff:
-            trainer_profile = _get_administrator(user)
+            trainer_profile = user if user.role == 'trainer' else _get_administrator(user)
             if workout_day.plan.member.trainer_asignado_id != trainer_profile.id:
                 raise PermissionDenied('Solo puedes editar ejercicios de clientes asignados.')
-        assert_member_training_eligible(workout_day.plan.member)
         serializer.save()
 
     def perform_update(self, serializer):
         assert_plan_editable(serializer.instance.workout_day.plan)
-        assert_member_training_eligible(serializer.instance.workout_day.plan.member)
+        if (self.request.user.role == 'trainer'
+                and serializer.validated_data.get('workout_day', serializer.instance.workout_day) != serializer.instance.workout_day):
+            raise ValidationError({'workout_day': 'No puedes mover un ejercicio a otro día.'})
         serializer.save()
 
     def perform_destroy(self, instance):
@@ -1064,6 +1102,8 @@ class ExerciseViewSet(viewsets.ModelViewSet):
         instance.delete()
 
     def get_permissions(self):
+        if self.action in ('create', 'update', 'partial_update') and getattr(self.request.user, 'role', None) == 'trainer':
+            return [IsAuthenticated()]
         if self.action in ('create', 'update', 'partial_update', 'destroy'):
             return [IsAuthenticated(), IsAdministrator()]
         return [IsAuthenticated()]
@@ -1071,8 +1111,16 @@ class ExerciseViewSet(viewsets.ModelViewSet):
 
 class PlantillaEntrenamientoViewSet(viewsets.ModelViewSet):
     serializer_class = PlantillaEntrenamientoSerializer
-    permission_classes = [IsAuthenticated, IsAdministrator]
     pagination_class = PaginacionBibliotecaRutinas
+
+    def get_permissions(self):
+        if self.action in ('list', 'retrieve', 'create', 'update', 'partial_update', 'apply'):
+            return [IsAuthenticated(), IsAdministradorOEntrenador()]
+        return [IsAuthenticated(), IsAdministrator()]
+
+    def _operador(self):
+        user = self.request.user
+        return user if user.role == 'trainer' and not user.is_staff else _get_administrator(user)
 
     def get_serializer_class(self):
         if self.action == 'list' and self.request.query_params.get('resumen') == '1':
@@ -1080,7 +1128,7 @@ class PlantillaEntrenamientoViewSet(viewsets.ModelViewSet):
         return PlantillaEntrenamientoSerializer
 
     def get_queryset(self):
-        trainer_profile = _get_administrator(self.request.user)
+        trainer_profile = self._operador()
         resumen = self.action == 'list' and self.request.query_params.get('resumen') == '1'
         queryset = PlantillaEntrenamiento.objects.all()
         if resumen:
@@ -1109,10 +1157,13 @@ class PlantillaEntrenamientoViewSet(viewsets.ModelViewSet):
                 'dias__ejercicios__catalogo_ejercicio',
                 'dias__ejercicios__maquina',
             )
+        filtro_clientes = Q(planes_asignados__status__in=['active', 'scheduled'])
+        if not self.request.user.is_staff:
+            filtro_clientes &= Q(planes_asignados__member__trainer_asignado=self.request.user)
         queryset = queryset.annotate(
             clientes_vigentes=Count(
                 'planes_asignados__member',
-                filter=Q(planes_asignados__status__in=['active', 'scheduled']),
+                filter=filtro_clientes,
                 distinct=True,
             ),
         )
@@ -1121,15 +1172,21 @@ class PlantillaEntrenamientoViewSet(viewsets.ModelViewSet):
         return queryset.filter(Q(trainer=trainer_profile) | Q(es_compartida=True)).order_by('nombre', 'id')
 
     def _assert_can_edit(self, plantilla):
-        if not self.request.user.is_staff and plantilla.trainer_id != _get_administrator(self.request.user).id:
+        if not self.request.user.is_staff and plantilla.trainer_id != self._operador().id:
             raise PermissionDenied('Solo puedes editar tus propias plantillas.')
 
     def perform_create(self, serializer):
-        serializer.save(trainer=_get_administrator(self.request.user))
+        if self.request.user.role == 'trainer':
+            serializer.save(trainer=self._operador(), es_compartida=True)
+        else:
+            serializer.save(trainer=self._operador())
 
     def perform_update(self, serializer):
         self._assert_can_edit(serializer.instance)
-        serializer.save(trainer=_get_administrator(self.request.user))
+        if self.request.user.role == 'trainer':
+            serializer.save(trainer=self._operador(), es_compartida=True)
+        else:
+            serializer.save(trainer=self._operador())
 
     def perform_destroy(self, instance):
         raise ValidationError({'detail': 'Desactiva la rutina para conservar sus asignaciones e historial.'})
@@ -1209,7 +1266,7 @@ class PlantillaEntrenamientoViewSet(viewsets.ModelViewSet):
         plantilla = self.get_object()
         if not plantilla.esta_activa:
             raise ValidationError({'plantilla': 'La rutina está desactivada y no admite nuevas asignaciones.'})
-        trainer_profile = _get_administrator(request.user)
+        trainer_profile = self._operador()
         member_id = request.data.get('member_id')
         start_date_value = request.data.get('start_date')
         if not member_id:
@@ -1283,13 +1340,19 @@ class PlantillaEntrenamientoViewSet(viewsets.ModelViewSet):
 
 class CatalogoEjercicioViewSet(viewsets.ModelViewSet):
     serializer_class = CatalogoEjercicioSerializer
-    permission_classes = [IsAuthenticated, IsAdministrator]
     pagination_class = PaginacionCatalogoEjercicios
     filter_backends = []
 
+    def get_permissions(self):
+        if self.action in ('list', 'retrieve', 'create'):
+            return [IsAuthenticated(), IsAdministradorOEntrenador()]
+        return [IsAuthenticated(), IsAdministrator()]
+
     def get_queryset(self):
         queryset = CatalogoEjercicio.objects.all()
-        if self.action == 'list' and self.request.query_params.get('incluir_inactivos') != '1':
+        if self.action == 'list' and (self.request.user.role == 'trainer' or self.request.query_params.get('incluir_inactivos') != '1'):
+            queryset = queryset.filter(esta_activo=True)
+        if self.action == 'retrieve' and self.request.user.role == 'trainer':
             queryset = queryset.filter(esta_activo=True)
         if self.request.query_params.get('base') == 'true':
             queryset = queryset.filter(es_catalogo_base=True)

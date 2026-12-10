@@ -1,7 +1,22 @@
 import apiClient from '@/shared/api/client'
 import type { MemberMembership, MemberSubscription, MembershipPlan, PaymentRecord, PaymentSchedule, PaymentMethod, PaginatedResponse } from '@/shared/types'
 
+export type SolicitudAnulacion = { id: number; cobro_id: number; cliente_id: number; cliente_nombre: string; solicitante: string; motivo: string; creado_en: string }
+
 export const billingApi = {
+  solicitarAnulacion: async ({ id, motivo }: { id: number; motivo: string }): Promise<void> => {
+    await apiClient.post(`/api/payment-records/${id}/solicitar-anulacion/`, { motivo })
+  },
+  solicitudesAnulacion: async (): Promise<{ results: SolicitudAnulacion[] }> => {
+    const { data } = await apiClient.get('/api/admin/solicitudes-anulacion/')
+    return data
+  },
+  resolverAnulacion: async ({ id, decision, motivo }: { id: number; decision: 'aprobar' | 'rechazar'; motivo: string }): Promise<void> => {
+    await apiClient.post(`/api/admin/solicitudes-anulacion/${id}/resolver/`, { decision, motivo })
+  },
+  anularSinAsistencias: async ({ id, motivo }: { id: number; motivo: string }): Promise<void> => {
+    await apiClient.post(`/api/payment-records/${id}/anular-sin-asistencias/`, { motivo })
+  },
   membershipPlans: async (): Promise<PaginatedResponse<MembershipPlan>> => {
     const { data } = await apiClient.get('/api/membership-plans/')
     return data

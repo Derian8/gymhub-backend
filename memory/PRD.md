@@ -130,9 +130,11 @@ mantienen su uso independiente.
 
 ## Ejecución de rutinas del cliente
 
-Con una membresía vigente, «Mi entrenamiento» permite seguir el siguiente bloque
-del plan o elegir una rutina libre inmediatamente después de confirmar el pago.
-El QR registra la asistencia por separado y no bloquea los ejercicios. El
+Con una membresía vigente y asistencia de hoy sin salida, «Mi entrenamiento»
+permite seguir el siguiente bloque del plan o elegir una rutina libre. Un pago
+que regulariza el acceso bloqueado habilita los ejercicios ese día sin repetir
+el QR; al día siguiente se requiere asistencia. Pagar solo deuda o anticipar un
+pago estando al día no sustituye la asistencia. El
 administrador habilita esta última opción con «Disponible como rutina libre para
 clientes» al editar la rutina; las existentes permanecen privadas hasta
 habilitarlas explícitamente.

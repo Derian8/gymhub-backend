@@ -15,6 +15,12 @@ function prescripcion(ejercicio: Exercise) {
     : `${ejercicio.sets} series · ${ejercicio.reps_range} repeticiones`
 }
 
+function pesoSugerido(ejercicio: Exercise) {
+  return ejercicio.weight_suggestion_kg == null
+    ? 'Peso no especificado'
+    : `Peso sugerido: ${formatPesoSugerido(ejercicio.weight_suggestion_kg, ejercicio.weight_suggestion_unit)}`
+}
+
 function CronometroRutina({ sesion, compacto = false }: { sesion: WorkoutSession; compacto?: boolean }) {
   const [ahora, establecerAhora] = useState(Date.now)
   useEffect(() => {
@@ -45,10 +51,14 @@ function ImagenEjercicio({ ejercicio }: { ejercicio: Exercise }) {
   ].filter((imagen): imagen is string => Boolean(imagen)))]
   const [indice, establecerIndice] = useState(0)
   const imagen = imagenes[indice]
+  const imagenDeCatalogo = imagen && [ejercicio.catalogo_detalle?.imagen_url, ejercicio.catalogo_detalle?.animacion_url].includes(imagen)
+  const atribucion = (imagenDeCatalogo && ejercicio.catalogo_detalle?.atribucion_media) ||
+    (imagen?.startsWith('https://exercise-dataset.com/') ? 'Exercise data by RepDB (repdb.co)' : '')
   return <figure className="overflow-hidden rounded-2xl bg-neutral-50 dark:bg-neutral-900">
     {imagen ? <img src={imagen} alt={`Demostración de ${ejercicio.name}`} className="h-32 w-full object-contain sm:h-40" onError={() => establecerIndice((actual) => actual + 1)} />
       : <div className="flex min-h-24 flex-col items-center justify-center gap-1 p-3 text-center text-xs text-neutral-500"><ImageOff aria-hidden="true" size={24} /><p>Imagen no disponible para este ejercicio.</p><p>Consulta la técnica y el video de demostración.</p></div>}
     {imagen && miniaturas.includes(imagen) && <figcaption className="px-2 pb-1 text-center text-[11px] text-neutral-500">Vista previa del video de demostración</figcaption>}
+    {imagen && atribucion && <figcaption className="px-2 pb-1 text-center text-[11px] text-neutral-500">{atribucion}</figcaption>}
   </figure>
 }
 
@@ -121,7 +131,6 @@ function datosGuia(
   fase: string,
   serie: number,
   pausado: boolean,
-  siguiente?: Exercise,
 ): DatosGuia {
   const tecnica = fraseCorta(ejercicio.technique_notes || ejercicio.catalogo_detalle?.instrucciones_es)
   const objetivo = ejercicio.exercise_type === 'timed'
@@ -131,6 +140,11 @@ function datosGuia(
   // con palabras conserva la prescripción y evita esa interpretación.
   const objetivoVoz = ejercicio.exercise_type === 'timed' ? objetivo
     : `${ejercicio.reps_range.replace(/(\d+)\s*[-–—]\s*(\d+)/g, '$1 a $2')} repeticiones`
+  const cargaIndicada = ejercicio.technique_notes?.match(/^Carga indicada:\s*(.+)/i)?.[1]
+  const pesoVoz = cargaIndicada
+    ? ` Carga indicada: ${cargaIndicada.replace(/\bkg\b/gi, 'kilogramos').replace(/\blb\b/gi, 'libras')}.`
+    : ejercicio.weight_suggestion_kg == null ? ''
+      : ` Peso sugerido por tu entrenador: ${formatPesoSugerido(ejercicio.weight_suggestion_kg, ejercicio.weight_suggestion_unit).replace(/ kg$/, ' kilogramos').replace(/ lb$/, ' libras')}.`
 
   if (pausado) return {
     titulo: 'Pausa activa',
@@ -142,7 +156,7 @@ function datosGuia(
     titulo: 'Antes de empezar',
     mensaje: `Revisa la demostración y prepara tu espacio. Objetivo: ${objetivo}.`,
     consejo: tecnica || 'Prioriza la técnica y un rango de movimiento que puedas controlar.',
-    voz: `Siguiente ejercicio: ${ejercicio.name}. ${objetivoVoz}. Revisa la demostración antes de comenzar.`,
+    voz: `Siguiente ejercicio: ${ejercicio.name}. ${objetivoVoz}.${pesoVoz} Revisa la demostración antes de comenzar.`,
   }
   if (fase === 'preparacion') return {
     titulo: 'Cuenta regresiva',
@@ -152,9 +166,9 @@ function datosGuia(
   }
   if (fase === 'descanso_ejercicio') return {
     titulo: 'Transición al siguiente ejercicio',
-    mensaje: siguiente ? `Recupera el aire. Después sigue ${siguiente.name}.` : 'Recupera el aire antes del siguiente ejercicio.',
+    mensaje: `Recupera el aire. Después sigue ${ejercicio.name}.`,
     consejo: 'Aprovecha este tiempo para ajustar el equipo y confirmar el peso.',
-    voz: siguiente ? `Buen trabajo. Descansa. Después sigue ${siguiente.name}.` : 'Buen trabajo. Descansa antes del siguiente ejercicio.',
+    voz: `Buen trabajo. Descansa. Después sigue ${ejercicio.name}.${pesoVoz}`,
   }
   if (fase === 'descanso') return {
     titulo: 'Descanso entre series',
@@ -166,19 +180,18 @@ function datosGuia(
     titulo: 'Trabajo en curso',
     mensaje: `Mantén el ritmo durante ${objetivo}.`,
     consejo: tecnica || 'Respira de forma constante y conserva el control durante todo el intervalo.',
-    voz: `Inicia ${ejercicio.name}. Serie ${serie}. Realiza ${objetivoVoz}.`,
+    voz: `Inicia ${ejercicio.name}. Serie ${serie}. Realiza ${objetivoVoz}.${serie === 1 ? pesoVoz : ''}`,
   }
   return {
     titulo: `Serie ${serie} en curso`,
     mensaje: `Completa ${objetivo} con una técnica consistente.`,
     consejo: tecnica || 'Controla la subida y la bajada; la calidad de cada repetición es la prioridad.',
-    voz: `Inicia ${ejercicio.name}. Serie ${serie}. Realiza ${objetivoVoz}.`,
+    voz: `Inicia ${ejercicio.name}. Serie ${serie}. Realiza ${objetivoVoz}.${serie === 1 ? pesoVoz : ''}`,
   }
 }
 
 function GuiaEntrenamiento({
   ejercicio,
-  siguiente,
   fase,
   serie,
   restante,
@@ -188,7 +201,6 @@ function GuiaEntrenamiento({
   alCambiarVoz,
 }: {
   ejercicio: Exercise
-  siguiente?: Exercise
   fase: string
   serie: number
   restante: number
@@ -198,7 +210,7 @@ function GuiaEntrenamiento({
   alCambiarVoz: () => void
 }) {
   const anunciados = useRef(new Set<string>())
-  const guia = datosGuia(ejercicio, fase, serie, pausado, siguiente)
+  const guia = datosGuia(ejercicio, fase, serie, pausado)
 
   useEffect(() => {
     if (!vozActiva) return
@@ -248,7 +260,7 @@ export function EntrenamientoClientePage() {
     refetchOnWindowFocus: true, staleTime: 0,
     refetchInterval: (consulta) => {
       const problema = consulta.state.error as { response?: { status?: number } } | null
-      return problema?.response?.status === 403 ? 10_000 : false
+      return consulta.state.data?.acceso_habilitado === false || problema?.response?.status === 403 ? 5000 : false
     } })
   const [sesion, establecerSesion] = useState<WorkoutSession | null>(null)
   const sesionRef = useRef<WorkoutSession | null>(null)
@@ -401,6 +413,7 @@ export function EntrenamientoClientePage() {
   if (consulta.isLoading) return <p role="status" className="p-6">Cargando tu entrenamiento…</p>
   if (consulta.isError) return <section className="card p-6"><p role="alert">{extractApiError(consulta.error)}</p><button className="btn-primary mt-4" onClick={() => void consulta.refetch()}>Revisar acceso</button></section>
   if (!consulta.data) return <section className="card p-6"><p role="alert">No pudimos cargar tus entrenamientos.</p><button className="btn-primary mt-4" onClick={() => void consulta.refetch()}>Reintentar</button></section>
+  if (!consulta.data.acceso_habilitado) return <section className="card p-6"><h1 className="text-2xl font-bold">Ejercicios bloqueados</h1><p role="status" className="mt-3">{consulta.data.mensaje}</p><button className="btn-primary mt-4" onClick={() => void consulta.refetch()}>Revisar acceso</button></section>
   if (!sesion) return <div className="page-enter mx-auto max-w-4xl space-y-5">
     <h1 className="font-heading text-3xl font-black">Mi entrenamiento</h1>
     {!consulta.data?.asistencia_activa && <p className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm">Tu acceso está habilitado. La asistencia se registra por separado en recepción.</p>}
@@ -461,13 +474,24 @@ export function EntrenamientoClientePage() {
     <div className="flex items-center justify-between gap-3 text-xs"><span className="font-semibold">Ejercicio {progreso.indice + 1} de {ejercicios.length}<span className="sr-only"> · {sesion.origen === 'libre' ? 'Rutina libre' : 'Mi plan'}</span></span><CronometroRutina sesion={sesion} compacto /></div>
     <progress aria-label="Ejercicios resueltos" className="block h-1 w-full accent-primary" value={progreso.indice} max={ejercicios.length} />
     {mensajeError}
+    <details className="card px-4 py-3">
+      <summary className="cursor-pointer font-semibold">Ver secuencia · {ejercicios.length} ejercicios</summary>
+      <ol aria-label="Secuencia de ejercicios" className="mt-3 space-y-2">
+        {resumen.map((item, indice) => <li key={item.ejercicio.id} aria-current={indice === progreso.indice ? 'step' : undefined} className="rounded-lg bg-neutral-100 p-3 dark:bg-neutral-900">
+          <strong>{indice + 1}. {item.ejercicio.name}</strong>
+          <span className="ml-2 text-sm">{indice === progreso.indice ? 'Actual' : indice < progreso.indice ? item.estado : 'Pendiente'}</span>
+          <p className="text-sm text-neutral-500">{prescripcion(item.ejercicio)} · {pesoSugerido(item.ejercicio)}</p>
+        </li>)}
+      </ol>
+    </details>
     <article className="card space-y-2 p-3 sm:p-5">
       <header><h1 className="font-heading text-2xl font-black">{ejercicio.name}</h1>
-      <p className="mt-1 text-xs text-neutral-500">{prescripcion(ejercicio)} · {ejercicio.rest_seconds} s de descanso</p></header>
+      <p className="mt-1 text-sm text-neutral-500">{prescripcion(ejercicio)} · {ejercicio.rest_seconds} s de descanso</p>
+      <p className="mt-1 text-sm font-semibold">{pesoSugerido(ejercicio)}</p>
+      {siguienteEjercicio && progreso.fase !== 'descanso_ejercicio' && <p className="mt-1 text-sm">Siguiente: {siguienteEjercicio.name}</p>}</header>
       <ImagenEjercicio key={`imagen-${ejercicio.id}`} ejercicio={ejercicio} />
       <GuiaEntrenamiento
         ejercicio={ejercicio}
-        siguiente={siguienteEjercicio}
         fase={progreso.fase}
         serie={serie}
         restante={segundos}
@@ -478,12 +502,12 @@ export function EntrenamientoClientePage() {
       />
       {(previa || verAyuda) && <Demostracion key={`ayuda-${ejercicio.id}`} ejercicio={ejercicio} mostrarImagen={false} />}
       {previa ? <>
-        <p className="text-sm">{ejercicio.machine_detail?.name || 'Ejercicio libre'}{ejercicio.weight_suggestion_kg != null ? ` · Peso sugerido: ${formatPesoSugerido(ejercicio.weight_suggestion_kg, ejercicio.weight_suggestion_unit)}` : ''}</p>
+        <p className="text-sm">{ejercicio.machine_detail?.name || 'Ejercicio libre'}</p>
       </> : <>
         <section aria-label="Estado del ejercicio" className="flex items-center justify-center gap-3 rounded-xl bg-neutral-100 px-3 py-2 dark:bg-neutral-900">
           {cuenta ? <Clock3 size={25} className="shrink-0 text-primary" aria-hidden="true" /> : <Dumbbell size={25} className="shrink-0 text-primary" aria-hidden="true" />}
           <div><p className="text-xs font-semibold text-neutral-500">{progreso.pausado ? 'En pausa' : enDescanso ? 'Descansa' : progreso.fase === 'preparacion' ? 'Prepárate' : `Serie ${serie} de ${ejercicio.sets ?? 1}`}</p>
-          {cuenta ? <><p role="timer" className="font-heading text-5xl font-black leading-none tabular-nums">{progreso.fase === 'preparacion' ? segundos : `${Math.floor(segundos / 60).toString().padStart(2, '0')}:${(segundos % 60).toString().padStart(2, '0')}`}</p><p className="mt-1 text-xs text-neutral-500">{enDescanso ? `Siguiente: serie ${serie} de ${ejercicio.sets ?? 1}` : progreso.fase === 'preparacion' ? '3 · 2 · 1 · Iniciar' : `Serie ${serie} de ${ejercicio.sets ?? 1}`}</p></> : <p className="text-2xl font-bold">{ejercicio.reps_range} repeticiones</p>}</div>
+          {cuenta ? <><p role="timer" className="font-heading text-5xl font-black leading-none tabular-nums">{progreso.fase === 'preparacion' ? segundos : `${Math.floor(segundos / 60).toString().padStart(2, '0')}:${(segundos % 60).toString().padStart(2, '0')}`}</p><p className="mt-1 text-xs text-neutral-500">{progreso.fase === 'descanso_ejercicio' ? `Siguiente ejercicio: ${ejercicio.name}` : enDescanso ? `Siguiente: serie ${serie} de ${ejercicio.sets ?? 1}` : progreso.fase === 'preparacion' ? '3 · 2 · 1 · Iniciar' : `Serie ${serie} de ${ejercicio.sets ?? 1}`}</p></> : <p className="text-2xl font-bold">{ejercicio.reps_range} repeticiones</p>}</div>
         </section>
         <button className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold text-primary hover:bg-primary/5" onClick={() => establecerVerAyuda(!verAyuda)}><Play size={16} aria-hidden="true" />{verAyuda ? 'Ocultar demostración' : 'Ver cómo hacerlo'}</button>
       </>}

@@ -99,6 +99,8 @@ def period_end(period_start, recurrence_type):
 
 
 def create_pending_charge(subscription, period_start_date):
+    if subscription.cobro_mensual_dia_10 and period_start_date.day != 10:
+        raise ValueError('Esta membresía solo admite períodos que comiencen el día 10.')
     period_end_date = period_end(period_start_date, subscription.recurrence_type)
     schedule, _ = PaymentSchedule.objects.get_or_create(
         subscription=subscription,
@@ -263,6 +265,8 @@ def calcular_vigencia_pago(cobro, hoy=None):
         return None
     inicio = calendario.period_start or calendario.due_date
     fin = calendario.period_end or period_end(inicio, suscripcion.recurrence_type)
+    if suscripcion.cobro_mensual_dia_10:
+        return {'inicio': inicio, 'fin': fin, 'reinicia': False}
     reinicia = fin < hoy or (hoy - inicio).days > suscripcion.grace_period_days
     if reinicia:
         inicio = hoy
@@ -291,12 +295,15 @@ def mark_payment_paid(record, reference='', notes='', method='cash', recorded_by
     if not isinstance(aplicacion, str) or aplicacion not in {'activar', 'deuda'}:
         raise ValueError('Selecciona cómo aplicar el pago.')
     subscription = record.schedule.subscription
+    acceso_previo = membership_access(record.schedule.member)
     if subscription:
         subscription = MemberSubscription.objects.select_for_update().get(pk=subscription.pk)
         record.schedule.subscription = subscription
         if subscription.status == 'cancelled':
             raise ValueError('No puedes registrar pagos en una suscripción cancelada.')
         if aplicacion == 'activar':
+            if subscription.cobro_mensual_dia_10 and (record.schedule.period_end or period_end(record.schedule.due_date, 'monthly')) < timezone.localdate():
+                raise ValueError('Este cobro corresponde a un período terminado. Revisa la deuda o crea el cobro del período actual antes de activar.')
             if not record.schedule.member.is_active:
                 raise ValueError('Reactiva el perfil del cliente antes de cobrar y activar su membresía.')
             if MemberSubscription.objects.filter(
@@ -356,6 +363,16 @@ def mark_payment_paid(record, reference='', notes='', method='cash', recorded_by
         ).update(estado='resuelto', administrador=recorded_by)
 
     from .correos import encolar_comprobante
+    if (
+        aplicacion == 'activar' and subscription
+        and not acceso_previo['allowed']
+        and acceso_previo['reason'] in ('payment_overdue', 'payment_required', 'no_membership')
+        and membership_access(schedule.member)['allowed']
+    ):
+        from attendance.models import PermisoEntrenamientoPago
+        PermisoEntrenamientoPago.objects.get_or_create(
+            pago=record, defaults={'cliente': schedule.member, 'fecha': timezone.localdate()},
+        )
     if enviar_comprobante:
         encolar_comprobante(record)
     return record, next_schedule
@@ -388,12 +405,22 @@ def renew_membership(subscription, start_date=None):
     start = start_date or subscription.next_billing_date or timezone.localdate()
     if subscription.current_period_end and start <= subscription.current_period_end:
         start = subscription.current_period_end + timedelta(days=1)
+    if subscription.cobro_mensual_dia_10:
+        hoy = timezone.localdate()
+        inicio_actual = hoy.replace(day=10)
+        if hoy.day < 10:
+            inicio_actual -= relativedelta(months=1)
+        if start.day != 10:
+            raise ValueError('Selecciona un inicio de período que sea día 10.')
+        if start < inicio_actual:
+            if start_date:
+                raise ValueError('Selecciona el período actual o uno posterior; revisa los cobros anteriores por separado.')
+            start = inicio_actual
     schedule, record = create_pending_charge(subscription, start)
     while record.status == 'paid':
-        start = max(
-            (schedule.period_end or period_end(start, subscription.recurrence_type))
-            + timedelta(days=1), timezone.localdate(),
-        )
+        start = (schedule.period_end or period_end(start, subscription.recurrence_type)) + timedelta(days=1)
+        if not subscription.cobro_mensual_dia_10:
+            start = max(start, timezone.localdate())
         schedule, record = create_pending_charge(subscription, start)
     subscription.is_active = True
     subscription.status = 'pending'

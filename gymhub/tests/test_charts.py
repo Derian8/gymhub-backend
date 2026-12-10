@@ -66,6 +66,8 @@ class TestCharts:
         from django.utils import timezone
         from billing.models import MemberSubscription
 
+        member_profile.is_active = True
+        member_profile.save(update_fields=['is_active'])
         MemberSubscription.objects.create(
             member=member_profile,
             plan=membership_plan,
@@ -84,7 +86,7 @@ class TestCharts:
 
         assert resp.status_code == status.HTTP_200_OK
         assert resp.data['summary']['members_count'] == 1
-        assert any(item['label'] == 'expired' and item['value'] == 1 for item in resp.data['membership_distribution'])
+        assert any(item['label'] == 'membresia_inactiva' and item['value'] == 1 for item in resp.data['membership_distribution'])
 
     def test_exercise_progression_without_exercise_id_returns_400(
         self, trainer_client, member_profile

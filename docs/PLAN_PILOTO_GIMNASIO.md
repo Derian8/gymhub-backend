@@ -1,0 +1,154 @@
+# Plan de piloto de Pulso para Pitbull Gym
+
+Documento de trabajo. Las cantidades y metas son propuestas para validar con el gimnasio, no capacidades certificadas ni funciones ya implementadas.
+
+## Orden de ejecución del piloto
+
+1. **Estabilizar y validar:** ejecutar la suite completa, investigar cada fallo y comprobar por separado pagos, acceso, asistencia, rutinas y permisos. Las pruebas específicas aprobadas no sustituyen la suite general.
+2. **Preparar los entornos:** conservar los datos existentes, comprobar respaldos mediante una restauración aislada y definir con el gimnasio el entorno que se usará para el piloto. Verificar la desactivación del reinicio demo y proteger los accesos antes de incorporar datos reales.
+3. **Completar las funciones del personal:** validar una cuenta de dueño y tres de entrenador, atención de recepción y registro de pagos, separación de reportes financieros y acceso a rutinas individuales. El catálogo y las plantillas se comparten sin exponer historiales ajenos.
+4. **Preparar datos:** comprobar en entorno aislado casos ficticios de pagos, fechas y estados distintos. La membresía de Derian es de ₡12.500 el día 10; no aplicar esas condiciones automáticamente a otras personas. Revisar las demostraciones antes de cargar su rutina.
+5. **Ensayar la operación:** comprobar pago, asistencia, acceso y avance de rutina; hacer pruebas de duplicación de pagos y entradas, pérdida de conexión y restauración. Medir capacidad con hasta 20 clientes virtuales y tres personas de recepción en un entorno aislado.
+6. **Puesta en marcha gradual:** acordar responsables, fecha y alcance con el gimnasio. Propuesta inicial de 10 voluntarios durante la primera semana, con crecimiento sujeto a resultados y aprobación del gimnasio. No se ha certificado una capacidad ni se ha iniciado el piloto real.
+
+Estado: las cuentas y el cobro inicial, la rutina personal en borrador y los casos ficticios se prepararon solo en la base local aislada. La validación integral y la publicación siguen pendientes.
+
+El 10 de diciembre se levantó una copia de desarrollo en `http://localhost:13000`, enlazada exclusivamente a la base local aislada y publicada solo en la interfaz de bucle local. Se verificaron el proxy y el inicio de sesión del administrador y de un entrenador ficticio; ambos exigen cambiar la contraseña. Esta copia depende de contenedores temporales y no es la versión pública ni un ensayo de capacidad. Las credenciales se guardan en el directorio privado del backend, no en esta documentación.
+
+### Estado de validación — 8 de diciembre de 2026
+
+- La compilación de frontend pasó. La suite completa de backend terminó con 466 pruebas aprobadas y 29 fallidas; no se debe tratar el resultado como una validación integral aprobada. Los fallos incluyen pruebas del reinicio demo deshabilitado y otras de roles, acceso, rutinas y progreso que requieren clasificación individual.
+- Posteriormente se corrigieron seis expectativas de esas pruebas y se verificaron individualmente: borrador sin membresía, motivo de asistencia requerida, protección del historial de plantillas, conservación de máquinas y dos permisos financieros con cuentas que realmente tienen rol de entrenador. El total de fallos de la suite completa aún no se ha recalculado.
+- Una ejecución específica posterior de roles de entrenador, flujo del piloto, acceso, cobro mensual y preparación de casos ficticios obtuvo 34 pruebas aprobadas. Esto no resuelve ni sustituye los fallos de la suite completa.
+- Se corrigió localmente el alcance de lectura de perfiles y vínculos nutricionales: un entrenador consulta únicamente los de clientes asignados. La prueba cubre listas, acceso directo, otro cliente y administración; falta desplegar y verificar el resto de rutas sensibles.
+- El conteo de clientes en plantillas compartidas se limita a los clientes asignados al entrenador; el dueño ve el total. Una prueba adicional verificó que un entrenador no puede abrir por identificador los planes, días, ejercicios, sesiones ni registros de progreso de clientes asignados a otra persona.
+- Se creó un respaldo privado de la base PostgreSQL actual y se restauró el esquema `public` en PostgreSQL 17 sin red. La restauración permitió consultar migraciones, perfiles y registros de pagos. No se ha comprobado la recuperación de archivos multimedia, otros esquemas ni el funcionamiento integral de la aplicación restaurada.
+- La base de pruebas local aislada no es la base publicada. No se han cargado en producción las cuentas ni la rutina personal preparadas localmente; los clientes y entrenadores de muestra tienen contraseñas inutilizables.
+- Bloqueantes antes de publicar: completar las pruebas de roles reales y aislamiento de datos, revisar las otras fallas no relacionadas con el simulacro, revisar las demostraciones, completar las verificaciones del respaldo y preparar una carga para producción que preserve los datos existentes.
+
+La versión local bloquea la operación HTTP de reinicio del simulacro incluso si la configuración demo estuviera activa. El código existente y sus datos no se eliminan automáticamente; este cambio no afecta la versión publicada hasta que se despliegue.
+
+## Preparación local posterior
+
+En la base local aislada y persistente se crearon las cuentas autorizadas de administración y cliente; la cuenta administrativa es responsable provisional. Se configuró una membresía mensual de ₡12.500 con primer cobro el 10 de diciembre de 2026 y ciclo fijo el día 10. El cobro figura pendiente, no existe pago confirmado y el cliente no tiene acceso de entrenamiento mientras no cumpla las reglas de membresía. Las credenciales iniciales se guardan en un archivo privado local y exigen cambio. Esta preparación no se ha publicado ni ha creado esas cuentas en producción.
+
+La rutina personal se cargó como borrador privado únicamente en la base local aislada. Veintiséis de las 38 entradas cuentan con ilustraciones genéricas revisadas; el resto sigue pendiente. Es necesario confirmar que cada ilustración corresponde al equipo disponible. El plan no está publicado.
+
+La biblioteca local tiene ocho plantillas cargadas como preparación e inactivas; no se han asignado a clientes. Se añadieron 708 fichas nuevas del catálogo de RepDB sin modificar fichas existentes. Antes de activar plantillas hay que revisar sus medios y la atribución visible. Esta carga no se realizó en producción.
+
+## Verificación inicial — 3 de diciembre de 2026
+
+La sección siguiente conserva los hallazgos de esa fecha. Posteriormente se prepararon el rol de entrenador, la interfaz de recepción y el entorno local aislado; estos cambios aún requieren validación integral y no se han publicado.
+
+- La interfaz local retiró el acceso y el botón de reinicio de demostración; esos cambios no se han publicado ni invalidan credenciales anteriores.
+- El servidor protege el reinicio con `DEMO_HABILITADO`; la plantilla del piloto lo desactiva, pero falta verificar el valor efectivo del entorno que se vaya a usar.
+- Con la configuración de pruebas en memoria, 64 pruebas críticas de pagos, asistencia, acceso, ejecución y roles pasaron. La suite completa registró 412 aprobadas, 41 fallidas y 2 errores; todavía no es una base validada para el piloto.
+- Dos errores de preparación crean un rol `trainer` que la restricción actual del modelo no acepta. En una prueba adicional, una cuenta de la fixture de entrenador pudo listar un cliente sin asignar, debido a que el modelo de permisos vigente trata la cuenta como administrativa. Es necesario diseñar y comprobar los roles antes de afirmar que el acceso está restringido.
+- Regla comercial confirmada: una membresía pagada y vigente permite la entrada aunque exista otro cobro vencido; ese cobro continúa pendiente y visible. Sin vigencia pagada, el acceso permanece sujeto a las reglas habituales.
+- En el código local, un cobro pendiente de un período finalizado con fechas completas y sin asistencias registradas se marca para revisión. Administración puede anularlo tras confirmar y registrar un motivo; se conserva la auditoría. La ausencia de registros no demuestra por sí sola que el cliente no asistió. No se anulan cobros automáticamente.
+- En el código local, las altas y reposiciones generan contraseñas temporales aleatorias y exigen cambiarlas al entrar, incluso si la configuración antigua del simulacro estaba desactivada. La instalación publicada aún no tiene esta protección; las contraseñas anteriores requieren reposición individual.
+- La dirección personal indicada para Derian se conserva en un borrador privado; la cuenta y la rutina aún no están creadas. La base desplegada todavía contiene cuentas demo y sus registros, que no fueron eliminados.
+
+## Alcance
+
+- Nombre provisional del gimnasio: Pitbull Gym.
+- Contacto provisional del dueño: `dueno@pitbullgym.example.invalid`. Es un marcador ficticio no entregable, no una cuenta creada ni un correo de contacto real; sustituirlo cuando el dueño proporcione sus datos. No enviar mensajes a esta dirección.
+- Gimnasio de aproximadamente 300 clientes, con unas 20 personas en hora pico.
+- Tres entrenadores que también atienden recepción y registran pagos, con cuentas individuales y una misma interfaz operativa. El dueño tiene una interfaz con acceso financiero y de administración adicional.
+- Piloto sugerido: comenzar con 10 clientes voluntarios, crecer a 30 y, si las comprobaciones son satisfactorias, a 50. Son cantidades operativas propuestas, no límites del sistema.
+- Una instalación dedicada al gimnasio y separada de la demostración y de los datos de prueba.
+- El archivo `clientes_piloto_ficticios.csv` es un inventario local de escenarios sintéticos, no un archivo compatible de importación validado ni datos cargados en la aplicación. No contiene personas reales ni contraseñas.
+
+## Instalación separada propuesta
+
+Una instalación independiente utilizaría su propia aplicación desplegada, base de datos, almacenamiento de archivos y credenciales. El nombre de dominio y los servicios de infraestructura se elegirán después; no se ha contratado ni creado nada. Si el proveedor cobra por proyecto, almacenamiento o uso, habrá que incluirlo en el presupuesto antes de crear recursos.
+
+El piloto no debe mezclar información real del gimnasio con la demostración ni con los clientes ficticios. El dueño tendrá una cuenta individual cuyo correo real y método seguro de acceso se definirán más adelante. Las cuentas de recepción y sus permisos se crearán una vez que el rol esté implementado y comprobado.
+
+La plantilla de configuración del piloto declara `DEMO_HABILITADO=False`. Antes de usar un entorno real, comprobar el valor efectivo en el servidor y verificar que el intento de reinicio por API sea rechazado. Cambiar una plantilla local no modifica la configuración desplegada. Las credenciales demo publicadas deben rotarse o desactivarse conservando un acceso administrativo seguro; retirar el formulario visible no las invalida.
+
+## Permisos propuestos
+
+| Operación | Recepción | Dueño |
+| --- | --- | --- |
+| Buscar clientes y consultar el estado de membresía | Sí | Sí |
+| Registrar entrada y atender incidencias del QR | Sí | Sí |
+| Crear y editar los datos operativos del cliente | Sí, con registro de cambios | Sí |
+| Registrar un pago y entregar comprobante | Sí, con importe, medio y autor identificados | Sí |
+| Consultar pagos de un cliente para atenderlo | Sí, limitados a la atención | Sí |
+| Consultar ingresos globales, reportes financieros y exportaciones | No | Sí |
+| Corregir o anular un pago | Solicitar corrección | Sí, con motivo, historial y auditoría |
+| Administrar cuentas del personal y permisos | No | Sí |
+| Configuración sensible, credenciales, respaldos y cierre del servicio | No | Dueño y responsable técnico autorizado |
+
+Los permisos deben aplicarse y probarse en el servidor, no solo ocultando botones. El código local permite que el dueño cree cuentas de entrenador y les asigne clientes. El entrenador puede buscar clientes, registrar asistencia por QR sin excepciones, consultar y registrar cobros individuales, solicitar anulaciones y gestionar rutinas y observaciones de sus clientes asignados. Puede crear borradores semanales, agregar días y ejercicios del catálogo, publicar y usar plantillas compartidas incluso para clientes sin rutina previa. La implementación aún requiere pruebas integrales, y algunas operaciones de clientes y correcciones de pagos siguen reservadas al dueño.
+
+Los entrenadores podrán atender la asistencia y los pagos de todos los clientes, pero consultar y editar rutinas y progreso solo de sus clientes asignados. El dueño podrá reasignar clientes y consultar los reportes financieros globales. Esta matriz aún debe implementarse y validarse por API e interfaz.
+
+La búsqueda local de recepción devuelve únicamente identidad, contacto y estado de acceso, con búsqueda mínima de dos caracteres y hasta 20 resultados. Está conectada a la interfaz de recepción y no incluye rutina ni progreso de clientes no asignados.
+
+Las plantillas creadas por entrenadores en la biblioteca local se comparten para su reutilización; otro entrenador puede aplicarlas a clientes asignados, pero no modificar la plantilla original ni consultar desde ella el historial de clientes ajenos. La publicación local de planes está implementada, pero aún no está publicada en producción.
+
+Los entrenadores también pueden consultar y añadir ejercicios al catálogo común; las modificaciones posteriores del catálogo quedan reservadas al administrador. No confundir el catálogo compartido con el historial o la prescripción individual de cada cliente.
+
+El flujo local de solicitud registra el motivo y conserva el cobro pendiente hasta la decisión del dueño. El entrenador puede solicitar la anulación desde recepción y el dueño aprobar o rechazar con motivo desde Pagos; al aprobar, el sistema vuelve a comprobar asistencia y estado del cobro.
+
+### Alcance técnico del control de acceso
+
+- Las cuentas actuales con `is_staff` son administradoras: no crear cuentas de recepción con esa marca hasta que exista un rol limitado y esté probado.
+- Proteger por acción y alcance las operaciones de clientes, asistencia y cobros, y restringir reportes, exportaciones, configuración, cuentas de personal y anulación al dueño. Revisar también la administración Django, los gráficos, el asistente y las rutas indirectas, no solo la página de cobros.
+- Registrar la solicitud de anulación con responsable, cobro y motivo. Solo el dueño puede resolverla; conservar la decisión y evitar que un pago concurrente o una solicitud duplicada produzcan una anulación indebida.
+- Probar directamente la API con credenciales reales de cada rol, incluidos identificadores de otros clientes, acceso por URL directa, sesiones y acciones simultáneas. Confirmar que ninguna respuesta de recepción incluya reportes globales financieros.
+- El 4 de diciembre de 2026, las pruebas de roles consultadas arrojaron 9 aprobadas y 12 fallidas: varias siguen esperando el rol de entrenador eliminado. No reinterpretar esas cuentas como recepción ni eliminar las pruebas sin sustituirlas por pruebas del comportamiento vigente y de los nuevos permisos.
+
+## Datos de clientes
+
+Recoger únicamente lo necesario y acordado con el gimnasio:
+
+- Identidad y contacto: nombre, medio de contacto y correo solo cuando se necesite; fecha de nacimiento o contacto de emergencia solo si existe una finalidad clara.
+- Operación: fecha de alta, estado de la cuenta, plan y fecha de vencimiento, acceso, asistencia y credencial QR.
+- Cobros: período, importe, fecha, medio de pago, comprobante, usuario que registró la operación y trazabilidad de correcciones. No almacenar números completos de tarjetas ni claves de banca.
+- Entrenamiento: rutina asignada, ejercicio, series, repeticiones o duración, peso sugerido cuando el instructor lo indique e historial de progreso.
+- Fotos y notas adicionales: opcionales y con finalidad definida. No pedir diagnósticos médicos ni datos sensibles para probar una función que no los requiere.
+
+Separar datos de prueba y reales. Definir con asesoría qué información se entrega a proveedores externos, cuánto tiempo se conserva, quién accede y cómo se corrige, exporta o elimina conforme corresponda.
+
+## Escenarios ficticios
+
+El inventario CSV describe una muestra hipotética de 300 perfiles; no se ha importado. En la base local aislada se crearon diez clientes ficticios y tres entrenadores ficticios, con cuatro membresías vigentes, dos vencidas, tres pendientes y un cliente sin membresía. Los cobros de muestra se marcan como ficticios. Los clientes ficticios tienen contraseñas inutilizables; los tres entrenadores disponen de claves temporales independientes guardadas en el directorio privado local y deben cambiarlas al entrar. Los correos usan `example.invalid` y no deben recibir mensajes. No representan personas ni pagos reales.
+
+Preparar el piloto para tres entrenadores, que también atenderán recepción y registrarán pagos, y una cuenta de dueño. Los nombres, correos y el responsable del gimnasio aún están pendientes. Los casos anteriores se cargaron con un comando que solo admite la base local aislada y rechaza duplicados; todavía no existe una carga validada para producción. No usar credenciales de demostración en producción.
+
+La membresía de ₡12.500 con cobro el día 10 corresponde únicamente a Derian. No asignar ese importe ni ese vencimiento por defecto a los demás. Para comprobar el sistema, los casos ficticios deben incluir importes y fechas diferentes, clientes al día, pagos pendientes y períodos anteriores sujetos a revisión; no representan acuerdos reales del gimnasio. Los precios y fechas de clientes reales se configurarán cuando el gimnasio los facilite.
+
+## Pruebas antes de usar datos reales
+
+1. Verificar que el reinicio y las credenciales demo estén deshabilitados en el servidor del piloto, y que el entorno no apunte a la base ni al almacenamiento de presentación.
+2. Comprobar permisos de dueño, recepción y cliente por API y por pantalla, incluyendo intentos de consultar registros ajenos.
+3. Registrar un cliente, asignarle membresía, confirmar el pago, registrar asistencia y seguir un entrenamiento. Verificar los casos de mora, pago y desbloqueo sin repetir QR.
+4. Con dos recepcionistas, intentar registrar simultáneamente el mismo pago o entrada; no deben existir duplicados ni respuestas que oculten un conflicto. Registrar qué ocurre y revisar el historial.
+5. Interrumpir la conexión al registrar pago y al guardar una serie; reintentar y comprobar que no se creen duplicados ni se pierda el resultado confirmado.
+6. Verificar salida, vencimiento, cuenta inactiva, errores de QR, cambio de contraseña, permisos financieros y envío de comprobantes a buzones controlados.
+7. Realizar y documentar un respaldo de base y archivos, y restaurar una copia en un entorno independiente; comprobar que el gimnasio puede recuperar la información necesaria.
+8. Validar la tarea programada de vencimientos, el correo real y la recepción de alertas, sin enviar mensajes a personas reales durante las pruebas.
+
+## Prueba de capacidad
+
+Solo en infraestructura de pruebas aislada y con autorización de sus proveedores. Confirmar que la base, el almacenamiento, el correo y las credenciales no son los de producción. Las pruebas de escritura usan únicamente datos sintéticos.
+
+1. Cargar el escenario de 300 perfiles, 3 cuentas de entrenador con funciones de recepción y una de dueño; verificar conteos y que los datos sean ficticios.
+2. Medir una línea base con una persona. Después aumentar a 5, 10 y 20 clientes virtuales, más hasta 3 entrenadores en recepción; repetir con tráfico de lectura y con escritura controlada. El objetivo es una prueba representativa, no asumir que siempre habrá 23 personas operando a la vez.
+3. Simular llegadas, consultas de estado, registro de pagos, ejecución de rutinas y una proporción de clientes bloqueados. Observar el límite de solicitudes y la consulta periódica de acceso.
+4. Medir por operación: cantidad, tasa de errores, respuestas 429/5xx, tiempos mediano y percentil 95, conexiones y uso de recursos. Verificar en base de prueba que no hay pagos, entradas o transiciones duplicadas.
+5. Como metas iniciales para acordar, proponer al menos 95 % de operaciones críticas por debajo de 3 segundos y cero duplicados o pérdidas confirmadas; registrar errores, condiciones de red y excepciones. Son objetivos de aceptación propuestos, no resultados ni garantías.
+6. Detener la prueba si afecta a otros servicios, excede el presupuesto o expone información real. Registrar entorno, versión, fecha y resultados antes de proponer una capacidad.
+
+## Etapas y decisión
+
+- Preparación: responsables designados, instalación separada, accesos individuales, respaldo probado y datos ficticios.
+- Semana 1 sugerida: 10 voluntarios; revisar diariamente asistencia, pagos y dudas del personal.
+- Semanas 2–3 sugeridas: hasta 30 voluntarios en total si no hay problemas que afecten cobros, privacidad o continuidad.
+- Semana 4 sugerida: hasta 50 en total; comparar los cobros con el control acordado y decidir el siguiente paso.
+- Antes de crecer: revisar incidencias, resultados de capacidad, costos, soporte y acuerdo sobre tratamiento y salida de datos.
+
+No se ha validado el tamaño real de infraestructura, el plan contratado ni la capacidad del sistema. El cronograma, los permisos y las metas deben acordarse con el gimnasio y ajustarse con los resultados.

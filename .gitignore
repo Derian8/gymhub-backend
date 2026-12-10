@@ -54,6 +54,7 @@ docs/gymhub_expotecnica/build/
 .TinyTeX/
 
 gymhub/media/
+gymhub/.piloto_privado/
 gymhub/staticfiles/
 
 # impeccable-ignore-start

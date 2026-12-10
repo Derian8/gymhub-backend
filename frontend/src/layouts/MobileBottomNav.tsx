@@ -19,7 +19,7 @@ import {
 import { cn } from '@/shared/lib/utils'
 import { getResolvedContext, useAuthStore } from '@/shared/store/authStore'
 import { useLogoutMutation } from '@/modules/auth/hooks/useAuthMutations'
-import { useMemberAttendanceToday } from '@/modules/attendance/hooks/useAttendance'
+import { useAccesoEntrenamiento } from '@/modules/attendance/hooks/useAccesoEntrenamiento'
 import './MobileBottomNav.css'
 
 interface MobileNavItem {
@@ -30,6 +30,10 @@ interface MobileNavItem {
 }
 
 const mobileNavigation = {
+  entrenador: {
+    primary: [{ label: 'Recepción', to: '/dashboard/trainer', icon: <Users size={19} /> }, { label: 'Rutinas', to: '/trainer/rutinas', icon: <Dumbbell size={19} /> }],
+    secondary: [],
+  },
   administrador: {
     primary: [
       { label: 'Inicio', to: '/dashboard/admin', icon: <Home size={19} /> },
@@ -63,24 +67,16 @@ function MobileNavLink({ item, onClick, compact = false }: { item: MobileNavItem
     <NavLink
       to={item.to}
       end={item.to.startsWith('/dashboard/') || item.to === '/today'}
-      onClick={(event) => {
-        if (item.disabled) {
-          event.preventDefault()
-          return
-        }
-        onClick?.()
-      }}
+      onClick={(evento) => { if (item.disabled) evento.preventDefault(); else onClick?.() }}
       aria-disabled={item.disabled || undefined}
       className={({ isActive }) => cn(
         compact
           ? 'mobile-tab flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-semibold'
           : 'flex min-h-14 items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-colors',
-        isActive
-          ? item.disabled ? 'text-neutral-400 opacity-50' : 'text-primary'
-          : item.disabled ? 'cursor-not-allowed text-neutral-400 opacity-50' : 'text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/5 dark:hover:text-white',
+        isActive ? 'text-primary' : 'text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/5 dark:hover:text-white',
+        item.disabled && 'cursor-not-allowed opacity-45',
       )}
-      aria-label={item.disabled ? `${item.label}, disponible después de confirmar entrada` : item.label}
-      title={item.disabled ? 'Disponible después de confirmar tu entrada' : undefined}
+      aria-label={item.label}
     >
       <span className={compact ? 'mobile-tab-icon' : 'inline-flex items-center justify-center'}>
         {item.icon}
@@ -97,9 +93,9 @@ export function MobileBottomNav() {
   const [moreOpen, setMoreOpen] = useState(false)
   const dialogo = useRef<HTMLDialogElement>(null)
   const currentContext = getResolvedContext(user, activeContext) || 'cliente'
-  const { hasCheckedInToday: hasAttendanceToday } = useMemberAttendanceToday(currentContext === 'cliente')
+  const acceso = useAccesoEntrenamiento()
   const navigation = currentContext === 'cliente'
-    ? { ...mobileNavigation.cliente, primary: mobileNavigation.cliente.primary.map((item) => item.to === '/plans/my' ? { ...item, disabled: !hasAttendanceToday } : item) }
+    ? { ...mobileNavigation.cliente, primary: mobileNavigation.cliente.primary.map((item) => item.to === '/plans/my' ? { ...item, disabled: !acceso.habilitado } : item) }
     : mobileNavigation[currentContext]
   const hasSecondaryItems = navigation.secondary.length > 0
   const masActivo = moreOpen || navigation.secondary.some((item) => location.pathname.startsWith(item.to)) || location.pathname.startsWith('/profile')

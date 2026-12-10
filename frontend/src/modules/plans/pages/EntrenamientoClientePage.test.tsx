@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
@@ -46,6 +46,126 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 describe('Ejecución del cliente', () => {
+  it('muestra la atribución de la ilustración de RepDB', async () => {
+    const inicial = sesion()
+    inicial.detalle_iniciado = { prescripcion: [{ ...ejercicio, imagen_visual_url: 'https://exercise-dataset.com/images/flat/chest-press-machine-peak.webp' }] }
+    vi.mocked(entrenamientoApi.iniciar).mockResolvedValue(inicial)
+    await abrirPlan()
+    expect(screen.getByText('Exercise data by RepDB (repdb.co)')).toBeInTheDocument()
+  })
+
+  it('anuncia el detalle de carga por lado conservado en la prescripción', async () => {
+    const hablar = vi.fn()
+    vi.stubGlobal('speechSynthesis', { cancel: vi.fn(), speak: hablar })
+    vi.stubGlobal('SpeechSynthesisUtterance', class { lang = ''; rate = 1; constructor(public text: string) {} })
+    const inicial = sesion()
+    inicial.detalle_iniciado = { prescripcion: [{ ...ejercicio, weight_suggestion_kg: 9.0718474, weight_suggestion_unit: 'lb', technique_notes: 'Carga indicada: 20 lb por mancuerna' }] }
+    vi.mocked(entrenamientoApi.iniciar).mockResolvedValue(inicial)
+    await abrirPlan()
+    await waitFor(() => expect(hablar).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('Carga indicada: 20 libras por mancuerna.') })))
+    expect(screen.getAllByText('Carga indicada: 20 lb por mancuerna').length).toBeGreaterThan(0)
+  })
+
+  it.each([
+    { peso: 20, unidad: 'kg' as const, anunciado: '20 kilogramos' },
+    { peso: 4.5359237, unidad: 'lb' as const, anunciado: '10 libras' },
+  ])('anuncia el peso prescrito en la preparación y al iniciar ($unidad)', async ({ peso, unidad, anunciado }) => {
+    const hablar = vi.fn()
+    vi.stubGlobal('speechSynthesis', { cancel: vi.fn(), speak: hablar })
+    vi.stubGlobal('SpeechSynthesisUtterance', class { lang = ''; rate = 1; constructor(public text: string) {} })
+    const inicial = sesion()
+    inicial.detalle_iniciado = { prescripcion: [{ ...ejercicio, weight_suggestion_kg: peso, weight_suggestion_unit: unidad }] }
+    vi.mocked(entrenamientoApi.iniciar).mockResolvedValue(inicial)
+    vi.mocked(entrenamientoApi.accion).mockResolvedValue({ ...inicial, progreso_guiado: { ...inicial.progreso_guiado!, fase: 'trabajo', revision: 1 } })
+    await abrirPlan()
+    await waitFor(() => expect(hablar).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining(`Peso sugerido por tu entrenador: ${anunciado}.`) })))
+    fireEvent.click(screen.getByRole('button', { name: 'Comenzar ejercicio' }))
+    await screen.findByRole('button', { name: 'Serie completada' })
+    await waitFor(() => expect(hablar).toHaveBeenLastCalledWith(expect.objectContaining({ text: expect.stringContaining(`Peso sugerido por tu entrenador: ${anunciado}.`) })))
+  })
+
+  it('respeta la guía de voz desactivada aunque haya peso prescrito', async () => {
+    const hablar = vi.fn()
+    vi.stubGlobal('speechSynthesis', { cancel: vi.fn(), speak: hablar })
+    vi.stubGlobal('SpeechSynthesisUtterance', class { lang = ''; rate = 1; constructor(public text: string) {} })
+    window.localStorage.setItem('pulso-guia-voz', 'false')
+    const inicial = sesion()
+    inicial.detalle_iniciado = { prescripcion: [{ ...ejercicio, weight_suggestion_kg: 20 }] }
+    vi.mocked(entrenamientoApi.iniciar).mockResolvedValue(inicial)
+    await abrirPlan()
+    expect(screen.getByText('Peso sugerido: 20 kg')).toBeInTheDocument()
+    expect(hablar).not.toHaveBeenCalled()
+  })
+
+  it('conserva visible el peso indicado durante el ejercicio y en la secuencia', async () => {
+    const activa = sesion()
+    activa.detalle_iniciado = { prescripcion: [{ ...ejercicio, weight_suggestion_kg: 20, weight_suggestion_unit: 'kg' }, { ...ejercicio, id: 12, name: 'Remo', weight_suggestion_kg: null }] }
+    const trabajo = { ...activa, progreso_guiado: { ...activa.progreso_guiado!, fase: 'trabajo' as const, revision: 1 } }
+    vi.mocked(entrenamientoApi.iniciar).mockResolvedValue(activa)
+    vi.mocked(entrenamientoApi.accion).mockResolvedValue(trabajo)
+    await abrirPlan()
+    expect(screen.getByText('Peso sugerido: 20 kg')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Ver secuencia · 2 ejercicios'))
+    const elementos = within(screen.getByRole('list', { name: 'Secuencia de ejercicios' })).getAllByRole('listitem')
+    expect(elementos[0]).toHaveTextContent('Peso sugerido: 20 kg')
+    expect(elementos[1]).toHaveTextContent('Peso no especificado')
+    fireEvent.click(screen.getByRole('button', { name: 'Comenzar ejercicio' }))
+    await screen.findByRole('button', { name: 'Serie completada' })
+    expect(screen.getByText('Peso sugerido: 20 kg')).toBeInTheDocument()
+  })
+
+  it('muestra peso no especificado cuando el entrenador no indicó uno', async () => {
+    await abrirPlan()
+    expect(screen.getByText('Peso no especificado')).toBeInTheDocument()
+  })
+
+  it('muestra la secuencia guardada y las cantidades durante la rutina', async () => {
+    const activa = sesion()
+    activa.detalle_iniciado = { prescripcion: [ejercicio, { ...ejercicio, id: 12, name: 'Remo', sets: 2, reps_range: '8-10' }, { ...ejercicio, id: 13, name: 'Plancha', exercise_type: 'timed', sets: 2, duracion_trabajo_segundos: 30 }] }
+    vi.mocked(entrenamientoApi.iniciar).mockResolvedValue(activa)
+    await abrirPlan()
+    expect(screen.getByText('Ejercicio 1 de 3')).toBeInTheDocument()
+    expect(screen.getByText('Siguiente: Remo')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Ver secuencia · 3 ejercicios'))
+    const elementos = within(screen.getByRole('list', { name: 'Secuencia de ejercicios' })).getAllByRole('listitem')
+    expect(elementos).toHaveLength(3)
+    expect(elementos[0]).toHaveTextContent('1. Press de pecho')
+    expect(elementos[0]).toHaveTextContent('3 series · 10 repeticiones')
+    expect(elementos[0]).toHaveTextContent('Actual')
+    expect(elementos[0]).toHaveAttribute('aria-current', 'step')
+    expect(elementos[1]).toHaveTextContent('2. Remo')
+    expect(elementos[1]).toHaveTextContent('2 series · 8-10 repeticiones')
+    expect(elementos[2]).toHaveTextContent('3. Plancha')
+    expect(elementos[2]).toHaveTextContent('2 series · 30 s de trabajo')
+  })
+
+  it('anuncia el ejercicio correcto durante la transición recuperada', async () => {
+    const hablar = vi.fn()
+    vi.stubGlobal('speechSynthesis', { cancel: vi.fn(), speak: hablar })
+    vi.stubGlobal('SpeechSynthesisUtterance', class {
+      lang = ''
+      rate = 1
+      constructor(public text: string) {}
+    })
+    const activa = sesion()
+    activa.detalle_iniciado = { prescripcion: [ejercicio, { ...ejercicio, id: 12, name: 'Remo', weight_suggestion_kg: 15 }, { ...ejercicio, id: 13, name: 'Plancha' }] }
+    activa.progreso_guiado = { ...activa.progreso_guiado!, indice: 1, fase: 'descanso_ejercicio', restante: 30 }
+    vi.mocked(entrenamientoApi.entrada).mockResolvedValue({ ...entrada(), sesion: activa })
+    vi.mocked(entrenamientoApi.iniciar).mockResolvedValue(activa)
+    montar()
+    fireEvent.click(await screen.findByRole('button', { name: 'Continuar entrenamiento' }))
+    expect(await screen.findByText('Recupera el aire. Después sigue Remo.')).toBeInTheDocument()
+    expect(screen.getByText('Siguiente ejercicio: Remo')).toBeInTheDocument()
+    await waitFor(() => expect(hablar).toHaveBeenCalledWith(expect.objectContaining({ text: 'Buen trabajo. Descansa. Después sigue Remo. Peso sugerido por tu entrenador: 15 kilogramos.' })))
+  })
+
+  it('no muestra ni inicia la rutina si falta autorización del día', async () => {
+    vi.mocked(entrenamientoApi.entrada).mockResolvedValue({ ...entrada(), acceso_habilitado: false, mensaje: 'Registrá tu asistencia en recepción.', plan: null, rutinas: [] })
+    montar()
+    expect(await screen.findByText('Ejercicios bloqueados')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Seguir mi plan/ })).not.toBeInTheDocument()
+    expect(entrenamientoApi.iniciar).not.toHaveBeenCalled()
+  })
   it.each(['10-12', '10–12', '10—12', '12'])('pronuncia el nombre del ejercicio y las repeticiones sin leer fechas (%s)', async (rango) => {
     const hablar = vi.fn()
     vi.stubGlobal('speechSynthesis', { cancel: vi.fn(), speak: hablar })

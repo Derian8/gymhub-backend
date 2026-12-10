@@ -84,7 +84,7 @@ export function Topbar({ onMenuClick, sidebarCollapsed }: TopbarProps) {
             >
               {profiles.map((profile) => (
                 <option key={profile} value={profile}>
-                  {profile === 'administrador' ? 'Administrador' : 'Cliente'}
+                  {profile === 'administrador' ? 'Administrador' : profile === 'entrenador' ? 'Entrenador' : 'Cliente'}
                 </option>
               ))}
             </select>
@@ -108,7 +108,7 @@ export function Topbar({ onMenuClick, sidebarCollapsed }: TopbarProps) {
                 {user.first_name || user.username}
               </span>
               <span className="block text-[10px] uppercase tracking-[0.22em] text-neutral-500 dark:text-neutral-400">
-                  {activeContext === 'administrador' ? 'Administrador' : 'Cliente'}
+                  {activeContext === 'administrador' ? 'Administrador' : activeContext === 'entrenador' ? 'Entrenador' : 'Cliente'}
               </span>
             </div>
           </Link>

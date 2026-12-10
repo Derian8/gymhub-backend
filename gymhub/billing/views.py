@@ -2,7 +2,8 @@ import logging
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
+from django.utils import timezone
 from django.http import HttpResponse
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
@@ -12,7 +13,7 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import MembershipPlan, MemberSubscription, PaymentSchedule, PaymentRecord, PaymentMethod, PaymentInstruction, SeguimientoCobro
+from .models import MembershipPlan, MemberSubscription, PaymentSchedule, PaymentRecord, PaymentMethod, PaymentInstruction, SeguimientoCobro, SolicitudAnulacionCobro
 from .serializers import (
     MembershipPlanSerializer, PaymentScheduleSerializer,
     PaymentRecordSerializer, PaymentMethodSerializer, PaymentInstructionSerializer,
@@ -26,6 +27,7 @@ from .services import (
 )
 from users.permissions import (
     IsAdministrator,
+    IsAdministradorOEntrenador,
     tiene_perfil_administrador,
     usa_contexto_cliente,
 )
@@ -39,6 +41,38 @@ class PaginacionCobros(PageNumberPagination):
     page_size = 20
     page_size_query_param = 'page_size'
     max_page_size = 100
+
+
+def validar_anulacion_sin_asistencias(registro):
+    from attendance.models import Attendance
+    calendario = registro.schedule
+    if (registro.status not in ('pending', 'late') or not calendario.is_active
+            or not calendario.period_start or not calendario.period_end
+            or calendario.period_end < calendario.period_start
+            or calendario.period_end >= timezone.localdate()):
+        raise ValidationError({'cobro': 'El cobro no corresponde a un período finalizado pendiente.'})
+    if Attendance.objects.filter(member_id=calendario.member_id, attendance_date__range=(
+            calendario.period_start, calendario.period_end)).exists():
+        raise ValidationError({'cobro': 'Hay asistencias registradas en este período.'})
+
+
+def validar_motivo(motivo):
+    if not isinstance(motivo, str) or not motivo.strip() or len(motivo.strip()) > 500:
+        raise ValidationError({'motivo': 'Indica un motivo de hasta 500 caracteres.'})
+    return motivo.strip()
+
+
+def anular_cobro_revisado(registro, motivo, usuario, request):
+    validar_anulacion_sin_asistencias(registro)
+    calendario = registro.schedule
+    registro.status = 'void'
+    registro.notes = (registro.notes + '\n' if registro.notes else '') + 'Anulado tras revisión: ' + motivo
+    registro.save(update_fields=['status', 'notes'])
+    if not calendario.records.filter(status__in=['pending', 'late']).exists():
+        calendario.is_active = False
+        calendario.save(update_fields=['is_active'])
+    registrar_auditoria(usuario, 'cobro_anulado_sin_asistencias', 'PaymentRecord', registro.id,
+                        request=request, details={'motivo': motivo, 'member_id': calendario.member_id})
 
 
 class MembershipPlanViewSet(viewsets.ModelViewSet):
@@ -387,6 +421,50 @@ class MyMembershipView(APIView):
         return Response(membership_summary(member))
 
 
+class SolicitudesAnulacionView(APIView):
+    permission_classes = [IsAuthenticated, IsAdministrator]
+
+    def get(self, request):
+        solicitudes = SolicitudAnulacionCobro.objects.filter(estado='pendiente').select_related(
+            'solicitante', 'cobro__schedule__member__user',
+        ).order_by('creado_en', 'id')[:100]
+        return Response({'results': [{
+            'id': item.id, 'cobro_id': item.cobro_id,
+            'cliente_id': item.cobro.schedule.member_id,
+            'cliente_nombre': item.cobro.schedule.member.user.get_full_name() or item.cobro.schedule.member.user.email,
+            'solicitante': item.solicitante.get_full_name() or item.solicitante.email,
+            'motivo': item.motivo, 'creado_en': item.creado_en,
+        } for item in solicitudes]})
+
+
+class ResolverSolicitudAnulacionView(APIView):
+    permission_classes = [IsAuthenticated, IsAdministrator]
+
+    @transaction.atomic
+    def post(self, request, solicitud_id):
+        from django.shortcuts import get_object_or_404
+
+        solicitud_inicial = get_object_or_404(SolicitudAnulacionCobro, pk=solicitud_id)
+        cobro = PaymentRecord.objects.select_for_update().select_related('schedule').get(pk=solicitud_inicial.cobro_id)
+        solicitud = SolicitudAnulacionCobro.objects.select_for_update().get(pk=solicitud_id)
+        if solicitud.estado != 'pendiente':
+            raise ValidationError({'solicitud': 'La solicitud ya fue resuelta.'})
+        decision = request.data.get('decision')
+        if decision not in ('aprobar', 'rechazar'):
+            raise ValidationError({'decision': 'Selecciona aprobar o rechazar.'})
+        motivo = validar_motivo(request.data.get('motivo'))
+        if decision == 'aprobar':
+            anular_cobro_revisado(cobro, motivo, request.user, request)
+        solicitud.estado = 'aprobada' if decision == 'aprobar' else 'rechazada'
+        solicitud.resuelto_por = request.user
+        solicitud.resuelto_en = timezone.now()
+        solicitud.motivo_resolucion = motivo
+        solicitud.save(update_fields=['estado', 'resuelto_por', 'resuelto_en', 'motivo_resolucion'])
+        registrar_auditoria(request.user, 'solicitud_anulacion_resuelta', 'PaymentRecord', cobro.id,
+                            request=request, details={'solicitud_id': solicitud.id, 'decision': decision, 'motivo': motivo})
+        return Response({'id': solicitud.id, 'estado': solicitud.estado})
+
+
 class PaymentScheduleViewSet(viewsets.ModelViewSet):
     serializer_class = PaymentScheduleSerializer
     permission_classes = [IsAuthenticated]
@@ -428,7 +506,9 @@ class PaymentRecordViewSet(viewsets.ReadOnlyModelViewSet):
     pagination_class = PaginacionCobros
 
     def get_permissions(self):
-        if self.action in ('mark_paid', 'enviar_comprobante'):
+        if self.action in ('mark_paid', 'solicitar_anulacion'):
+            return [IsAuthenticated(), IsAdministradorOEntrenador()]
+        if self.action in ('enviar_comprobante', 'anular_sin_asistencias'):
             return [IsAuthenticated(), IsAdministrator()]
         return [IsAuthenticated()]
 
@@ -439,11 +519,22 @@ class PaymentRecordViewSet(viewsets.ReadOnlyModelViewSet):
             self.request.query_params.get('include_void') == 'true'
             or self.action == 'mark_paid'
         )
-        queryset = PaymentRecord.objects.select_related(
+        from attendance.models import Attendance
+        asistencias = Attendance.objects.filter(
+            member_id=OuterRef('schedule__member_id'),
+            attendance_date__gte=OuterRef('schedule__period_start'),
+            attendance_date__lte=OuterRef('schedule__period_end'),
+        )
+        queryset = PaymentRecord.objects.annotate(tiene_asistencias_periodo=Exists(asistencias)).select_related(
             'schedule__member__user', 'schedule__plan', 'schedule__subscription'
         )
         if usa_contexto_cliente(self.request):
             queryset = queryset.filter(schedule__member__user=user)
+        elif user.role == 'trainer' and not user.is_staff:
+            if self.action == 'list':
+                if not member_id:
+                    return PaymentRecord.objects.none()
+                queryset = queryset.filter(schedule__member_id=member_id)
         elif not user.is_staff:
             return PaymentRecord.objects.none()
         elif member_id:
@@ -469,6 +560,26 @@ class PaymentRecordViewSet(viewsets.ReadOnlyModelViewSet):
             if payment_status == 'paid':
                 return queryset.order_by('-paid_at', '-id')
         return queryset
+
+    @action(detail=True, methods=['post'], url_path='anular-sin-asistencias')
+    @transaction.atomic
+    def anular_sin_asistencias(self, request, pk=None):
+        registro = PaymentRecord.objects.select_for_update().select_related('schedule').get(pk=self.get_object().pk)
+        anular_cobro_revisado(registro, validar_motivo(request.data.get('motivo')), request.user, request)
+        return Response({'message': 'Cobro anulado tras revisión.'})
+
+    @action(detail=True, methods=['post'], url_path='solicitar-anulacion')
+    @transaction.atomic
+    def solicitar_anulacion(self, request, pk=None):
+        registro = PaymentRecord.objects.select_for_update().select_related('schedule').get(pk=self.get_object().pk)
+        motivo = validar_motivo(request.data.get('motivo'))
+        validar_anulacion_sin_asistencias(registro)
+        if SolicitudAnulacionCobro.objects.filter(cobro=registro, estado='pendiente').exists():
+            raise ValidationError({'cobro': 'Ya existe una solicitud pendiente para este cobro.'})
+        solicitud = SolicitudAnulacionCobro.objects.create(cobro=registro, solicitante=request.user, motivo=motivo)
+        registrar_auditoria(request.user, 'solicitud_anulacion_creada', 'PaymentRecord', registro.id,
+                            request=request, details={'solicitud_id': solicitud.id, 'motivo': motivo})
+        return Response({'id': solicitud.id, 'estado': solicitud.estado}, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=['post'], url_path='mark-paid')
     def mark_paid(self, request, pk=None):

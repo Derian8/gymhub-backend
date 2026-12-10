@@ -19,6 +19,7 @@ vi.mock('../hooks/useAttendance', () => ({
 vi.mock('../components/MemberQrCode', () => ({ MemberQrCode: () => <div>QR de asistencia</div> }))
 
 const resumen = (habilitado: boolean) => ({
+  entrenamiento_habilitado: habilitado,
   membership_access_allowed: habilitado, membership_plan_name: 'Mensual',
   today_has_workout: true, resumen_hoy: 'Empuje',
 }) as Awaited<ReturnType<typeof membersApi.dashboardSummary>>
@@ -39,6 +40,13 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); Reflect.deleteProperty(document, 'visibilityState') })
 
 describe('Acceso desde el Inicio del cliente', () => {
+  it('estar al día no habilita ejercicios antes de la asistencia', async () => {
+    vi.mocked(membersApi.dashboardSummary).mockResolvedValue({ ...resumen(false), membership_access_allowed: true })
+    const { cache } = montar()
+    await screen.findByRole('button', { name: 'Revisar acceso' })
+    expect(screen.queryByRole('link', { name: 'Ir a mis ejercicios' })).not.toBeInTheDocument()
+    cache.clear()
+  })
   it('muestra el botón de ejercicios con pago vigente aunque no haya QR y falle consultar asistencia', async () => {
     asistencia.error = true
     vi.mocked(membersApi.dashboardSummary).mockResolvedValue(resumen(true))
@@ -52,7 +60,7 @@ describe('Acceso desde el Inicio del cliente', () => {
     asistencia.confirmada = true
     vi.mocked(membersApi.dashboardSummary).mockResolvedValue(resumen(false))
     const { cache } = montar()
-    await screen.findByRole('button', { name: 'Ya pagué: revisar acceso' })
+    await screen.findByRole('button', { name: 'Revisar acceso' })
     expect(screen.queryByRole('link', { name: 'Ir a mis ejercicios' })).not.toBeInTheDocument()
     cache.clear()
   })

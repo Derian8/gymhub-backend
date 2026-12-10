@@ -9,6 +9,8 @@ from rest_framework import status
 def create_active_subscription(member_profile, membership_plan, **overrides):
     from billing.models import MemberSubscription
 
+    member_profile.is_active = True
+    member_profile.save(update_fields=['is_active'])
     values = {
         'member': member_profile,
         'plan': membership_plan,
@@ -38,13 +40,12 @@ class TestCheckIn:
 
         assert resp.status_code == status.HTTP_405_METHOD_NOT_ALLOWED
 
-    def test_miembro_activo_abre_rutina_sin_crear_asistencia(self, member_client, member_profile, membership_plan):
-        """Un pago vigente habilita la rutina; el QR conserva la asistencia separada."""
+    def test_membresia_vigente_sin_asistencia_no_habilita_rutina(self, member_client, member_profile, membership_plan):
+        """La vigencia por sí sola no reemplaza la asistencia diaria."""
         create_active_subscription(member_profile, membership_plan)
         resp = member_client.post('/api/member/ver-rutina/', {})
-        assert resp.status_code == status.HTTP_200_OK
-        assert resp.data['attendance'] is None
-        assert resp.data['access_enabled'] is True
+        assert resp.status_code == status.HTTP_403_FORBIDDEN
+        assert resp.data['reason'] == 'asistencia_requerida'
 
     def test_checkin_with_overdue_payment_returns_403(self, member_client, member_profile, membership_plan):
         """Miembro con mora > PAYMENT_GRACE_DAYS+7 → 403."""
@@ -72,11 +73,11 @@ class TestCheckIn:
         resp = member_client.post('/api/member/ver-rutina/', {})
         assert resp.status_code == status.HTTP_403_FORBIDDEN
         assert resp.data['blocked'] is True
-        assert resp.data['reason'] == 'payment_overdue'
+        assert resp.data['reason'] == 'member_inactive'
         assert 'days_overdue' in resp.data
 
-    def test_checkin_with_expired_membership_inside_grace_returns_201(self, member_client, member_profile, membership_plan):
-        """La membresía vencida dentro del período de gracia permite entrada."""
+    def test_membresia_vencida_no_habilita_rutina_durante_gracia(self, member_client, member_profile, membership_plan):
+        """Una membresía vencida no habilita el entrenamiento sin pago vigente."""
         from billing.models import PaymentSchedule, PaymentRecord
         create_active_subscription(
             member_profile,
@@ -99,8 +100,8 @@ class TestCheckIn:
         )
 
         resp = member_client.post('/api/member/ver-rutina/', {})
-        assert resp.status_code == status.HTTP_200_OK
-        assert resp.data['attendance'] is None
+        assert resp.status_code == status.HTTP_403_FORBIDDEN
+        assert resp.data['reason'] == 'payment_overdue'
 
     def test_admin_override_creates_manual_attendance(self, admin_client, trainer_profile, member_profile, membership_plan):
         """
@@ -288,10 +289,10 @@ class TestCheckIn:
         first = member_client.post('/api/member/ver-rutina/', {})
         second = member_client.post('/api/member/ver-rutina/', {})
 
-        assert first.status_code == status.HTTP_200_OK
-        assert second.status_code == status.HTTP_200_OK
-        assert first.data['attendance'] is None
-        assert second.data['attendance'] is None
+        assert first.status_code == status.HTTP_403_FORBIDDEN
+        assert second.status_code == status.HTTP_403_FORBIDDEN
+        from attendance.models import Attendance
+        assert not Attendance.objects.filter(member=member_profile).exists()
 
     def test_member_can_check_out_today(
         self, member_client, admin_client, member_profile, membership_plan

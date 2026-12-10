@@ -111,7 +111,7 @@ class TestAlerts:
 
         assert resp.status_code == status.HTTP_200_OK
         assert resp.data['member_name']
-        assert resp.data['membership_status'] in {'active', 'expiring'}
+        assert resp.data['membership_status'] == 'membresia_activa'
         assert resp.data['priority'] == 'urgent'
 
     def test_generates_alert_for_active_member_over_threshold(self, member_profile, membership_plan):

@@ -1,9 +1,14 @@
-import { waitFor } from '@testing-library/react'
+import { fireEvent, waitFor } from '@testing-library/react'
 import { renderWithProviders } from '@/test/utils'
 import { MemberDetailPage } from './MemberDetailPage'
 import { useAuthStore } from '@/shared/store/authStore'
 
 const activateMock = vi.fn()
+const asignarMock = vi.fn()
+vi.mock('../api/membersApi', () => ({ membersApi: {
+  entrenadoresAsignacion: vi.fn().mockResolvedValue([{ id: 12, user: { first_name: 'Ana', last_name: 'Rojas', email: 'ana@example.invalid' } }]),
+  asignarEntrenador: (...args: unknown[]) => asignarMock(...args),
+} }))
 
 vi.mock('../hooks/useMembers', () => ({
   useMemberDetailQuery: () => ({
@@ -159,6 +164,7 @@ vi.mock('@/modules/progress/api/progressApi', () => ({
 describe('MemberDetailPage', () => {
   beforeEach(() => {
     activateMock.mockReset()
+    asignarMock.mockReset().mockResolvedValue({})
     localStorage.clear()
     localStorage.setItem(
       'gymhub:prescription-publication:15',
@@ -209,5 +215,15 @@ describe('MemberDetailPage', () => {
     expect(queryByText('Alertas')).not.toBeInTheDocument()
     expect(queryByTestId('open-ai-copilot-btn')).not.toBeInTheDocument()
     expect(queryByText(/Tiene pagos en mora/i)).not.toBeInTheDocument()
+  })
+
+  it('permite al administrador asignar un entrenador con confirmación', async () => {
+    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const { findByLabelText, getByRole, findByRole } = renderWithProviders(<MemberDetailPage />, { route: '/members/15', path: '/members/:id' })
+    await findByRole('option', { name: 'Ana Rojas' })
+    fireEvent.change(await findByLabelText('Responsable de entrenamiento'), { target: { value: '12' } })
+    fireEvent.click(getByRole('button', { name: 'Asignar responsable' }))
+    await waitFor(() => expect(asignarMock).toHaveBeenCalledWith(15, 12))
+    confirmar.mockRestore()
   })
 })

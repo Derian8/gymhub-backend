@@ -48,20 +48,13 @@ class UserSerializer(serializers.ModelSerializer):
         return profile.id if profile else None
 
     def get_requiere_cambio_contrasena(self, obj):
-        if not obj.requiere_cambio_contrasena:
-            return False
-        if obj.role == 'member':
-            clave = 'exigir_cambio_contrasena_cliente'
-            if clave not in self.context:
-                self.context[clave] = (
-                    ConfiguracionSistema.principal().exigir_cambio_contrasena_cliente
-                )
-            return self.context[clave]
-        return True
+        return bool(obj.requiere_cambio_contrasena)
 
     def get_perfiles_disponibles(self, obj):
         if obj.is_staff:
             return ['administrador']
+        if obj.role == 'trainer':
+            return ['entrenador']
         if getattr(obj, 'memberprofile', None):
             return ['cliente']
         return []
@@ -69,6 +62,8 @@ class UserSerializer(serializers.ModelSerializer):
     def get_contexto_predeterminado(self, obj):
         if obj.is_staff:
             return 'administrador'
+        if obj.role == 'trainer':
+            return 'entrenador'
         return 'cliente'
 
 
@@ -102,6 +97,8 @@ class RegisterSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         if attrs['password'] != attrs.pop('password2'):
             raise serializers.ValidationError({'password': 'Las contraseñas no coinciden.'})
+        if attrs.get('role') == 'trainer' and not self.context.get('alta_entrenador_autorizada'):
+            raise serializers.ValidationError({'role': 'El acceso de entrenador aún no está habilitado.'})
         return attrs
 
     def _generate_unique_username(self, email):

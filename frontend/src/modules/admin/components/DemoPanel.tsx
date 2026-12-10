@@ -49,7 +49,7 @@ export function DemoPanel() {
         Las cuentas y contraseñas se conservan.
       </p>
       <p className="break-words text-sm">Cliente principal: {data.cliente_principal || data.clientes[0] || 'No hay cliente demo cargado.'}</p>
-      <p className="text-sm text-neutral-500">Escaneá su QR, registrá el pago y volvé a escanear para confirmar la entrada. El cliente podrá abrir su rutina y revisar el comprobante recibido por correo.</p>
+      <p className="text-sm text-neutral-500">Si tiene el acceso bloqueado por pago, registrá el cobro para habilitar sus ejercicios de hoy sin otro escaneo. Si ya está al día, registrá su asistencia para habilitarlos.</p>
       <div className="space-y-3 border-b border-neutral-200 pb-4 dark:border-neutral-800">
         <h3 className="font-medium">Correo de prueba</h3>
         <label htmlFor="demo-correo" className="block text-sm">Destinatario del grupo</label>

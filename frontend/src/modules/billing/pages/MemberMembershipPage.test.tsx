@@ -33,6 +33,7 @@ describe('MemberMembershipPage', () => {
     dashboardMock.mockReturnValue({
       data: {
         payment_status: 'paid',
+        estado_cliente: 'membresia_activa',
         days_until_due: 9,
         days_overdue: null,
         membership_plan_name: 'Premium mensual',
@@ -49,7 +50,7 @@ describe('MemberMembershipPage', () => {
 
     expect(getByTestId('member-membership-page')).toBeInTheDocument()
     expect(getByTestId('membership-hero')).toHaveTextContent('Premium mensual')
-    expect(getByTestId('membership-hero')).toHaveTextContent('Membresía vigente')
+    expect(getByTestId('membership-hero')).toHaveTextContent('Membresía activa')
     expect(getByTestId('membership-hero')).toHaveTextContent('₡50 000')
     expect(getByTestId('membership-hero')).toHaveTextContent('mes')
     expect(getByTestId('membership-hero')).toHaveTextContent('31/03/2026')
@@ -74,8 +75,8 @@ describe('MemberMembershipPage', () => {
 
     const { getByTestId } = renderWithProviders(<MemberMembershipPage />)
 
-    expect(getByTestId('membership-hero')).toHaveTextContent('Aún no tienes una membresía asignada')
-    expect(getByTestId('membership-hero')).toHaveTextContent('Sin membresía')
+    expect(getByTestId('membership-hero')).toHaveTextContent('Sin membresía asignada')
+    expect(getByTestId('membership-hero')).toHaveTextContent('Membresía inactiva')
   })
 
   it('renders an assigned plan without billing as a pending activation', () => {
@@ -97,7 +98,7 @@ describe('MemberMembershipPage', () => {
     const { getByTestId } = renderWithProviders(<MemberMembershipPage />)
 
     expect(getByTestId('membership-hero')).toHaveTextContent('Ganancia de masa')
-    expect(getByTestId('membership-hero')).toHaveTextContent('Sin membresía activa')
-    expect(getByTestId('membership-hero')).toHaveTextContent('Aún no tienes una membresía activa')
+    expect(getByTestId('membership-hero')).toHaveTextContent('Membresía inactiva')
+    expect(getByTestId('membership-hero')).toHaveTextContent('Registra el pago para activar la membresía')
   })
 })

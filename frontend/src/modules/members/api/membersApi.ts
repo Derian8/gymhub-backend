@@ -26,6 +26,14 @@ interface MembersParams {
 }
 
 export const membersApi = {
+  entrenadoresAsignacion: async (): Promise<AdministratorAssignment[]> => {
+    const { data } = await apiClient.get('/api/admin/entrenadores-asignacion/')
+    return data
+  },
+  asignarEntrenador: async (id: number, entrenadorId: number): Promise<MemberProfile> => {
+    const { data } = await apiClient.post(`/api/members/${id}/assign-administrator/`, { trainer_id: entrenadorId })
+    return data
+  },
   administrators: async (): Promise<AdministratorAssignment[]> => {
     const { data } = await apiClient.get('/api/administrators/')
     return data

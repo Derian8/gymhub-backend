@@ -1,4 +1,3 @@
-from datetime import date
 from decimal import Decimal
 
 import pytest
@@ -12,13 +11,11 @@ from users.views import _temporary_password
 User = get_user_model()
 
 
-def test_temporary_password_uses_first_surname_and_birth_year():
-    assert _temporary_password('Solano Pérez', date(1998, 4, 12)) == 'Solano1998'
-
-
-def test_temporary_password_requires_surname_and_birth_date():
-    with pytest.raises(ValueError):
-        _temporary_password('Solano', None)
+def test_temporary_passwords_are_distinct_and_long():
+    primera = _temporary_password()
+    segunda = _temporary_password()
+    assert len(primera) >= 20
+    assert primera != segunda
 
 
 @pytest.mark.django_db
@@ -74,9 +71,10 @@ class TestRegistroClientePago:
         assert response.data['payment']['metodo_registrado'] == 'sinpe'
         assert response.data['payment']['payment_reference'] == 'SINPE-1001'
         assert response.data['receipt_url'].endswith('/receipt/')
-        assert response.data['contrasena_temporal'] == 'Solano1990'
-
         member = User.objects.get(email='ana.solano@test.com').memberprofile
+        assert member.user.check_password(response.data['contrasena_temporal'])
+        assert member.user.requiere_cambio_contrasena is True
+        assert response.data['contrasena_temporal'] != 'Solano1990'
         subscription = member.subscriptions.get()
         payment = subscription.payment_schedules.get(
             period_start=timezone.localdate(),

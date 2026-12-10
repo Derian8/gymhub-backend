@@ -8,6 +8,8 @@ from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework.pagination import PageNumberPagination
+from django.shortcuts import get_object_or_404
 from users.permissions import usa_contexto_cliente
 
 from .models import ProgressLog, WorkoutSession, ExerciseLog
@@ -15,15 +17,57 @@ from .services import build_member_physical_summary, user_can_manage_member_prog
 from .serializers import (
     ProgressLogSerializer, WorkoutSessionSerializer,
     CreateWorkoutSessionSerializer, CompleteWorkoutSessionSerializer,
-    BulkExerciseLogSerializer, ExerciseLogSerializer, RegistrarProgresoEjercicioSerializer
+    BulkExerciseLogSerializer, ExerciseLogSerializer, RegistrarProgresoEjercicioSerializer,
+    RegistroTecnicoEjercicioSerializer,
 )
 
 
-def assert_workout_access(member, attendance=None):
+class RegistroTecnicoEjercicioView(APIView):
+    """Observaciones aditivas del personal; no modifica la sesión original."""
+
+    permission_classes = [IsAuthenticated]
+
+    def _ejercicio_autorizado(self, request, pk, bloquear=False):
+        from users.models import MemberProfile
+
+        if not (request.user.is_staff or request.user.role == 'trainer'):
+            raise PermissionDenied('Solo el personal autorizado puede consultar este registro.')
+        ejercicio = get_object_or_404(ExerciseLog.objects.select_related('session'), pk=pk)
+        consulta = MemberProfile.objects
+        if bloquear:
+            consulta = consulta.select_for_update()
+        miembro = consulta.get(pk=ejercicio.session.member_id)
+        if not user_can_manage_member_progress(request.user, miembro):
+            raise PermissionDenied('El cliente no está asignado a este entrenador.')
+        return ejercicio
+
+    def get(self, request, pk):
+        ejercicio = self._ejercicio_autorizado(request, pk)
+        registros = ejercicio.observaciones_tecnicas.select_related('entrenador').all()
+        paginador = PageNumberPagination()
+        paginador.page_size = 20
+        pagina = paginador.paginate_queryset(registros, request, view=self)
+        return paginador.get_paginated_response(RegistroTecnicoEjercicioSerializer(pagina, many=True).data)
+
+    @transaction.atomic
+    def post(self, request, pk):
+        ejercicio = self._ejercicio_autorizado(request, pk, bloquear=True)
+        if ejercicio.estado != 'realizado':
+            raise ValidationError({'ejercicio': 'Solo se registran observaciones de ejercicios realizados.'})
+        serializer = RegistroTecnicoEjercicioSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save(registro_ejercicio=ejercicio, entrenador=request.user)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+def assert_workout_access(member, attendance=None, exigir_registro_diario=False):
     from billing.services import membership_access
 
     access = membership_access(member)
     if access['allowed']:
+        if exigir_registro_diario:
+            from attendance.acceso_entrenamiento import exigir_acceso_entrenamiento
+            exigir_acceso_entrenamiento(member)
         return
     raise PermissionDenied({
         'error': 'La ejecución del entrenamiento requiere una membresía al día.',
@@ -183,7 +227,7 @@ class WorkoutSessionViewSet(viewsets.ModelViewSet):
         member_id = self.request.query_params.get('member_id')
         queryset = WorkoutSession.objects.select_related(
             'member__trainer_asignado', 'workout_day__plan'
-        )
+        ).prefetch_related('exercise_logs__exercise')
         if user.is_staff:
             queryset = queryset.filter(member_id=member_id) if member_id else queryset
             return self._filter_month(queryset)
@@ -265,7 +309,7 @@ class WorkoutSessionViewSet(viewsets.ModelViewSet):
             assert_client_current_workout_day(workout_day)
         if attendance and attendance.member_id != member.id:
             raise ValidationError({'attendance_id': 'La asistencia no corresponde al miembro.'})
-        assert_workout_access(member, attendance)
+        assert_workout_access(member, attendance, exigir_registro_diario=usa_contexto_cliente(request))
 
         if usa_contexto_cliente(request):
             abierta = WorkoutSession.objects.filter(member=member, is_completed=False).first()
@@ -307,7 +351,7 @@ class WorkoutSessionViewSet(viewsets.ModelViewSet):
         session = self.get_object()
         if session.progreso_guiado or not session.workout_day_id:
             raise ValidationError('Usa los controles de ejecución guiada de esta sesión.')
-        assert_workout_access(session.member, session.attendance)
+        assert_workout_access(session.member, session.attendance, exigir_registro_diario=usa_contexto_cliente(request))
         if usa_contexto_cliente(request):
             assert_client_current_workout_day(session.workout_day)
         if session.is_completed:
@@ -361,7 +405,7 @@ class WorkoutSessionViewSet(viewsets.ModelViewSet):
         session = self.get_object()
         if session.progreso_guiado or not session.workout_day_id:
             raise ValidationError('Usa los controles de ejecución guiada de esta sesión.')
-        assert_workout_access(session.member, session.attendance)
+        assert_workout_access(session.member, session.attendance, exigir_registro_diario=usa_contexto_cliente(request))
         if usa_contexto_cliente(request):
             assert_client_current_workout_day(session.workout_day)
         if session.is_completed:
@@ -445,7 +489,7 @@ class BulkExerciseLogView(APIView):
             return Response({'error': 'No tienes permiso para esta sesión.'}, status=status.HTTP_403_FORBIDDEN)
         if not contexto_cliente and not user_can_manage_member_progress(user, session.member):
             raise PermissionDenied('La sesión no pertenece a un cliente asignado.')
-        assert_workout_access(session.member, session.attendance)
+        assert_workout_access(session.member, session.attendance, exigir_registro_diario=usa_contexto_cliente(request))
         if contexto_cliente:
             assert_client_current_workout_day(session.workout_day)
 

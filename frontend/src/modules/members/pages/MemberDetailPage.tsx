@@ -38,6 +38,21 @@ export function MemberDetailPage() {
   const { mutate: activate, isPending: isActivating } = useActivateMemberMutation()
   const { user } = useAuthStore()
   const isAdmin = Boolean(user?.is_staff)
+  const [entrenadorId, setEntrenadorId] = useState('')
+  const entrenadores = useQuery({
+    queryKey: ['entrenadores-asignacion'],
+    queryFn: () => membersApi.entrenadoresAsignacion(),
+    enabled: isAdmin,
+  })
+  const asignarEntrenador = useMutation({
+    mutationFn: (id: number) => membersApi.asignarEntrenador(memberId, id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEMBER_DETAIL(memberId) })
+      setEntrenadorId('')
+      toast.success('Entrenador asignado')
+    },
+    onError: (error) => toast.error(extractApiError(error)),
+  })
   const regenerarQr = useMutation({
     mutationFn: () => attendanceApi.regenerarQr(memberId),
     onSuccess: () => toast.success('QR regenerado. El cliente debe volver a abrir su carnet; el anterior ya no funciona.'),
@@ -221,6 +236,19 @@ export function MemberDetailPage() {
             <Badge variant={member.trainer_asignado ? 'info' : 'warning'}>
               {member.trainer_asignado_nombre ? `Trainer: ${member.trainer_asignado_nombre}` : 'Sin trainer asignado'}
             </Badge>
+            {isAdmin && <form className="w-full space-y-2 text-left" onSubmit={(event) => {
+              event.preventDefault()
+              if (entrenadorId && window.confirm('¿Asignar este entrenador? El responsable anterior dejará de acceder a la rutina y el progreso del cliente.')) asignarEntrenador.mutate(Number(entrenadorId))
+            }}>
+              <label className="block text-sm">Responsable de entrenamiento
+                <select className="input" value={entrenadorId} onChange={(event) => setEntrenadorId(event.target.value)} required>
+                  <option value="">Selecciona un responsable</option>
+                  {entrenadores.data?.map((item) => <option key={item.id} value={item.id}>{`${item.user.first_name} ${item.user.last_name}`.trim() || item.user.email}</option>)}
+                </select>
+              </label>
+              {entrenadores.isError && <p role="alert">No se pudieron cargar los responsables.</p>}
+              <button className="btn-secondary" disabled={!entrenadorId || asignarEntrenador.isPending}>Asignar responsable</button>
+            </form>}
           </div>
 
           <div className="space-y-3 text-sm">

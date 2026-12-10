@@ -7,6 +7,7 @@ class User(AbstractUser):
     ROLE_CHOICES = [
         ('admin', 'Administrador'),
         ('member', 'Cliente'),
+        ('trainer', 'Entrenador'),
     ]
     email = models.EmailField(unique=True)
     role = models.CharField(max_length=10, choices=ROLE_CHOICES, default='member')
@@ -15,8 +16,8 @@ class User(AbstractUser):
     class Meta:
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(role__in=('admin', 'member')),
-                name='user_role_admin_or_member',
+                condition=models.Q(role__in=('admin', 'member', 'trainer')),
+                name='user_role_valido',
             ),
         ]
 
@@ -66,8 +67,6 @@ class ConfiguracionSistema(models.Model):
 
 
 def requiere_cambio_contrasena_efectivo(user):
-    if getattr(user, 'role', None) == 'member' and not ConfiguracionSistema.principal().exigir_cambio_contrasena_cliente:
-        return False
     return bool(getattr(user, 'requiere_cambio_contrasena', False))
 
 

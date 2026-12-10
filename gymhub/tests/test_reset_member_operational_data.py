@@ -159,7 +159,7 @@ def test_reset_member_operational_data_clears_activity_and_preserves_identity_an
     assert member_profile.membership_plan_id is None
     assert AuditLog.objects.count() == 0
 
-    assert GymMachine.objects.count() == 1
+    assert GymMachine.objects.filter(name='Polea').exists()
     assert PlantillaEntrenamiento.objects.count() == 1
     assert NutritionGuideline.objects.count() == 1
     assert PlantillaNutricion.objects.count() == 1

@@ -1,5 +1,23 @@
 # Operación Y Desarrollo
 
+## Preparación local aislada
+
+`gymhub.settings_piloto_local` fija la base a `gymhub/.piloto_privado/piloto.sqlite3` y los archivos a `gymhub/.piloto_privado/media`, usa correo y caché en memoria y desactiva demostración, Resend y las claves de IA. El broker de Celery es local en memoria. Esta configuración usa una clave de desarrollo conocida: **no desplegarla ni exponerla públicamente**. El directorio privado persiste en el equipo, está excluido de Git y debe tener permisos restringidos; no sustituye respaldos ni es representativo de PostgreSQL o de una prueba de carga.
+
+Antes de ejecutar un proceso de este perfil, quitar el entorno heredado con `env -i` y proporcionar solo las variables locales indicadas. El perfil rechaza un archivo `gymhub/.env` para evitar que la configuración base lo cargue. Para migrar únicamente esta base desde la raíz: `docker compose exec -T backend env -i PATH=/usr/local/bin:/usr/bin:/bin PYTHONPATH=/app DJANGO_SECRET_KEY=clave-local-no-desplegar DATABASE_URL=postgresql://invalid:invalid@127.0.0.1:1/aislado DB_POOL_ENABLED=False DJANGO_SETTINGS_MODULE=gymhub.settings_piloto_local django-admin migrate --noinput`. La URL de PostgreSQL es un marcador requerido durante la importación: el perfil la reemplaza por SQLite antes de ejecutar Django. No reiniciar el backend normal con este ajuste; cada proceso debe seleccionar la configuración de forma explícita. Aún se debe comprobar que cualquier integración adicional no se conecte a servicios reales antes de utilizarla.
+
+El ciclo fijo del día 10 es opcional y se configura al crear una membresía mensual personalizada cuyo primer período comienza un día 10. Pagar tarde dentro de ese período no cambia el próximo vencimiento. Si el cobro pertenece a un período ya terminado, el sistema impide activarlo y solicita revisar la deuda o crear el cobro del período actual; no anula deudas automáticamente. Cambiar el ciclo requiere una nueva membresía. El despliegue requiere aplicar previamente la migración de cobros 0015.
+
+El comando `preparar_piloto_local` se limita al perfil y archivo SQLite local aislado y rechaza cuentas o un archivo de accesos ya existentes. Crea únicamente cuentas iniciales, una membresía pendiente y un cobro pendiente; no confirma ningún pago ni envía correos. Guarda las contraseñas temporales en un archivo privado con permisos 600 y exige cambiarlas. El entorno local no está publicado y la recuperación y entrega de claves debe hacerse de forma privada.
+
+En el código local, las contraseñas temporales son aleatorias y obligan a cambiarlas al ingresar, independientemente de la configuración antigua del simulacro. La persona administradora debe entregar la clave de forma segura; las contraseñas anteriores requieren reposición individual.
+
+El rol `trainer` está en preparación; el administrador puede crear cuentas desde Ajustes y asignarlas en el perfil del cliente. Cada alta genera una contraseña temporal visible una sola vez, que debe entregarse de forma privada y cambiarse al entrar. Puede consultar planes, editar borradores, consultar o registrar progreso de clientes asignados, registrar asistencia por QR sin excepciones y gestionar cobros individuales. Antes del piloto se requieren pruebas integrales de permisos y flujos. La migración local no cambia cuentas existentes.
+
+Las plantillas creadas por entrenadores se comparten en la biblioteca para reutilizarse con clientes asignados; editar la original corresponde a su autor o al administrador. No se expone por esa ruta el historial de clientes de otros entrenadores.
+
+La consulta de sesiones para entrenadores está limitada a los clientes asignados y, en el listado, requiere `member_id`. Desde el historial se pueden agregar observaciones técnicas con autor y fecha a ejercicios realizados; estas no modifican el resultado original y su historial no permite editar ni eliminar entradas mediante la API. El acceso a esos registros se pierde al cambiar la asignación. La funcionalidad requiere la migración de progreso 0008 antes de habilitarse.
+
 > La fuente principal de operación y soporte es [`RUNBOOK.md`](/mnt/c/dev/proyectos/proyectoappgym/RUNBOOK.md). Este documento conserva detalle técnico complementario.
 
 ## Agente administrativo e indicadores
@@ -246,6 +264,8 @@ En Vercel, `gymhub/vercel.json` invoca diariamente `/api/internal/daily-membersh
 - `VITE_API_TIMEOUT_MS`
 
 ## Consideraciones De Despliegue
+
+Para un entorno con datos reales, establece `DEMO_HABILITADO=False` en el servidor y verifica que el reinicio demo sea rechazado. La configuración de ejemplo no modifica el despliegue actual; las credenciales demo expuestas deben rotarse o desactivarse por separado.
 - `render.yaml` declara solamente la API web en Render; usa caché local y no declara Redis, Celery Worker ni Celery Beat.
 - La API activa está en Vercel; Render queda como referencia histórica y no requiere publicación.
 - Render usa el Session Pooler de Supabase (`5432`); `6543` se reserva para serverless.
@@ -328,8 +348,11 @@ el siguiente bloque del plan o elegir una rutina libre. El administrador habilit
 esta última opción con «Disponible como rutina libre para clientes» al editar la
 rutina; las existentes permanecen privadas hasta habilitarlas explícitamente.
 La ejecución libre se guarda en el historial sin adelantar el plan asignado. Con
-una membresía vigente, el pago habilita los ejercicios de inmediato; la asistencia
-por QR se registra por separado.
+una membresía vigente se exige asistencia de hoy sin salida. Si un pago con
+aplicación «activar» regulariza un acceso bloqueado, habilita los ejercicios solo
+durante ese día en Costa Rica sin repetir el QR. Pagar deuda o anticipar un cobro
+con acceso ya vigente no sustituye la asistencia. Aplicar `attendance.0008` antes
+de publicar el backend; crea `permisos_entrenamiento_pago` sin cambiar datos existentes.
 
 El administrador configura series, repeticiones o segundos de trabajo, descanso
 entre series y descanso opcional entre ejercicios. El cliente ve la demostración

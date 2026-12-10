@@ -47,6 +47,8 @@ import { WorkoutHistoryPage } from '@/modules/progress/pages/WorkoutHistoryPage'
 // Billing
 import { BillingPage } from '@/modules/billing/pages/BillingPage'
 import { MemberMembershipPage } from '@/modules/billing/pages/MemberMembershipPage'
+import { RecepcionEntrenadorPage } from '@/modules/attendance/pages/RecepcionEntrenadorPage'
+import { RutinasEntrenadorPage } from '@/modules/plans/pages/RutinasEntrenadorPage'
 
 // Profile
 import { ProfilePage } from '@/modules/profile/pages/ProfilePage'
@@ -162,11 +164,12 @@ function App() {
         <Route
           path="/dashboard/trainer"
           element={
-            <ProtectedRoute requiredRole="admin">
-              <Navigate to="/dashboard/admin" replace />
+            <ProtectedRoute requiredRole="trainer">
+              <RecepcionEntrenadorPage />
             </ProtectedRoute>
           }
         />
+        <Route path="/trainer/rutinas" element={<ProtectedRoute requiredRole="trainer"><RutinasEntrenadorPage /></ProtectedRoute>} />
         <Route
           path="/dashboard/member"
           element={

@@ -6,13 +6,14 @@ import type { PerfilUsuario, User } from '@/shared/types'
 
 interface ProtectedRouteProps {
   children: React.ReactNode
-  requiredRole?: 'admin' | 'member' | 'any'
+  requiredRole?: 'admin' | 'member' | 'trainer' | 'any'
 }
 
 export function homePathForUser(user: User, context?: PerfilUsuario | null) {
   const selected = context || user.contexto_predeterminado
   if (selected === 'cliente') return '/today'
   if (selected === 'administrador') return '/dashboard/admin'
+  if (selected === 'entrenador' || user.role === 'trainer') return '/dashboard/trainer'
   if (user.is_staff) return '/dashboard/admin'
   return '/today'
 }
@@ -35,6 +36,10 @@ export function ProtectedRoute({ children, requiredRole = 'any' }: ProtectedRout
   }
 
   if (requiredRole === 'admin' && !user.is_staff) {
+    return <Navigate to={homePathForUser(user, currentContext)} replace />
+  }
+
+  if (requiredRole === 'trainer' && (user.is_staff || user.role !== 'trainer')) {
     return <Navigate to={homePathForUser(user, currentContext)} replace />
   }
 

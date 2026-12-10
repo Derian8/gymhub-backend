@@ -83,6 +83,14 @@ describe('RouteGuards', () => {
     })).toBe('/today')
   })
 
+  it('routes trainers to reception instead of the owner dashboard', () => {
+    expect(homePathForUser({
+      id: 4, email: 'entrenador@example.invalid', username: 'entrenador',
+      first_name: 'Entrenador', last_name: 'Prueba', role: 'trainer',
+      is_staff: false, memberprofile_id: null, contexto_predeterminado: 'entrenador',
+    })).toBe('/dashboard/trainer')
+  })
+
   it('redirects authenticated administrator away from public route', () => {
     useAuthStore.setState({
       user: {

@@ -58,6 +58,8 @@ export function useCheckInMutation() {
     mutationFn: (payload?: { notes?: string; member_id?: number; qr_token?: string; override_reason?: string; trainer_override?: boolean }) => attendanceApi.checkIn(payload),
     onSuccess: (entrada) => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.ATTENDANCE })
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEMBERS })
+      queryClient.invalidateQueries({ queryKey: ['entrenamiento-cliente'] })
       toast.success(entrada.entrada_ya_registrada ? 'Entrada ya registrada hoy.' : 'Asistencia registrada. El cliente ya puede abrir su rutina de hoy.')
     },
     onError: (error) => {
@@ -84,6 +86,8 @@ export function useCheckOutMutation() {
     mutationFn: (attendanceId: number) => attendanceApi.checkOut(attendanceId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.ATTENDANCE })
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEMBERS })
+      queryClient.invalidateQueries({ queryKey: ['entrenamiento-cliente'] })
       toast.success('Salida registrada exitosamente')
     },
     onError: (error) => toast.error(extractApiError(error)),

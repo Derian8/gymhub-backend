@@ -13,6 +13,7 @@ function invalidateMembershipViews(queryClient: ReturnType<typeof useQueryClient
     queryClient.invalidateQueries({ queryKey: QUERY_KEYS.MEMBERS }),
     queryClient.invalidateQueries({ queryKey: QUERY_KEYS.ADMIN_DASHBOARD }),
     queryClient.invalidateQueries({ queryKey: QUERY_KEYS.TRAINER_OVERVIEW }),
+    queryClient.invalidateQueries({ queryKey: ['entrenamiento-cliente'] }),
   ]
   if (memberId) {
     actualizaciones.push(
@@ -21,6 +22,28 @@ function invalidateMembershipViews(queryClient: ReturnType<typeof useQueryClient
     )
   }
   return Promise.all(actualizaciones)
+}
+
+export function useSolicitudesAnulacion(enabled = true) {
+  return useQuery({ queryKey: ['solicitudes-anulacion'], queryFn: billingApi.solicitudesAnulacion, enabled })
+}
+
+export function useResolverAnulacion() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: billingApi.resolverAnulacion,
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['solicitudes-anulacion'] }); invalidateMembershipViews(queryClient); toast.success('Solicitud resuelta') },
+    onError: (error) => toast.error(extractApiError(error)),
+  })
+}
+
+export function useAnularCobroSinAsistencias(memberId?: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: billingApi.anularSinAsistencias,
+    onSuccess: () => { invalidateMembershipViews(queryClient, memberId); toast.success('Cobro anulado tras revisión') },
+    onError: (error) => toast.error(extractApiError(error)),
+  })
 }
 
 export function usePaymentRecordsQuery(params?: Record<string, string>, enabled = true) {

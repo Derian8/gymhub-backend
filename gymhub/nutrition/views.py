@@ -28,6 +28,8 @@ class NutritionProfileViewSet(viewsets.ModelViewSet):
             queryset = NutritionProfile.objects.select_related(
                 'training_plan__member__trainer_asignado'
             ).order_by('id')
+            if not user.is_staff:
+                queryset = queryset.filter(training_plan__member__trainer_asignado=user) if user.role == 'trainer' else queryset.none()
         if member_id:
             queryset = queryset.filter(training_plan__member_id=member_id)
         if training_plan_id:
@@ -100,6 +102,8 @@ class PlanNutritionLinkViewSet(viewsets.ModelViewSet):
                 queryset = queryset.filter(plan_id=plan_id)
             return queryset
         queryset = PlanNutritionLink.objects.select_related('plan__member__trainer_asignado').order_by('priority_order', 'id')
+        if not user.is_staff:
+            queryset = queryset.filter(plan__member__trainer_asignado=user) if user.role == 'trainer' else queryset.none()
         if plan_id:
             queryset = queryset.filter(plan_id=plan_id)
         return queryset

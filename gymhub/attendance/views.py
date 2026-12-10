@@ -19,7 +19,7 @@ from .models import Attendance, CredencialAccesoQr, TokenAccesoQr
 from .serializers import AttendanceSerializer, CheckInSerializer
 from users.models import AuditLog
 from users.models import MemberProfile
-from users.permissions import IsAdministrator, IsMember, usa_contexto_cliente
+from users.permissions import IsAdministrator, IsAdministradorOEntrenador, IsMember, usa_contexto_cliente
 
 logger = logging.getLogger(__name__)
 
@@ -154,7 +154,7 @@ class CheckInView(APIView):
     Throttling: 30/min.
     Entrada manual administrativa. Si hay bloqueo exige excepción y motivo.
     """
-    permission_classes = [IsAuthenticated, IsAdministrator]
+    permission_classes = [IsAuthenticated, IsAdministradorOEntrenador]
     throttle_classes = [CheckInThrottle]
 
     @transaction.atomic
@@ -169,6 +169,11 @@ class CheckInView(APIView):
         notes = serializer.validated_data.get('notes', '').strip()
 
         qr_token = serializer.validated_data.get('qr_token', '').strip()
+        if request.user.role == 'trainer' and (not qr_token or requested_override):
+            return Response(
+                {'error': 'El entrenador debe registrar la entrada con QR y no puede autorizar excepciones.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         registro_qr = None
         if qr_token:
             # Bloquea la credencial durante la lectura para serializar entradas y revocaciones.
@@ -397,6 +402,9 @@ class MemberRoutineEntryView(APIView):
             member=member,
             attendance_date=timezone.localdate(),
         ).first()
+
+        from .acceso_entrenamiento import exigir_acceso_entrenamiento
+        exigir_acceso_entrenamiento(member)
 
         from users.audit import registrar_auditoria
         from users.services import get_active_prescription
