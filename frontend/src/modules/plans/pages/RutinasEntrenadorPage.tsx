@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { plansApi } from '../api/plansApi'
 import { apiClient } from '@/shared/api/client'
-import { extractApiError } from '@/shared/lib/utils'
+import { extractApiError, formatPesoSugerido, pesoSugeridoEnKg, pesoSugeridoParaMostrar } from '@/shared/lib/utils'
 import type { Exercise, TrainingPlan } from '@/shared/types'
 import { NuevaRutinaEntrenador, NuevoDiaEntrenador, NuevoEjercicioEntrenador } from './formulariosRutinaEntrenador'
 import { HistorialEntrenador } from './HistorialEntrenador'
@@ -75,7 +75,8 @@ export function RutinasEntrenadorPage() {
 function EjercicioEntrenador({ ejercicio, editable, actualizar }: { ejercicio: Exercise; editable: boolean; actualizar: () => void }) {
   const [series, setSeries] = useState(String(ejercicio.sets ?? ''))
   const [repeticiones, setRepeticiones] = useState(ejercicio.reps_range)
-  const [peso, setPeso] = useState(ejercicio.weight_suggestion_kg == null ? '' : String(ejercicio.weight_suggestion_kg))
+  const [peso, setPeso] = useState(ejercicio.weight_suggestion_kg == null ? '' : String(pesoSugeridoParaMostrar(ejercicio.weight_suggestion_kg, ejercicio.weight_suggestion_unit)))
+  const [pesoModificado, setPesoModificado] = useState(false)
   const [unidad, setUnidad] = useState<'kg' | 'lb'>(ejercicio.weight_suggestion_unit || 'kg')
   const [descanso, setDescanso] = useState(String(ejercicio.rest_seconds))
   const [trabajo, setTrabajo] = useState(String(ejercicio.duracion_trabajo_segundos ?? ((ejercicio.target_minutes || 0) * 60)))
@@ -85,18 +86,18 @@ function EjercicioEntrenador({ ejercicio, editable, actualizar }: { ejercicio: E
     mutationFn: () => plansApi.updateExercise(ejercicio.id, {
       ...(ejercicio.exercise_type === 'strength' ? { sets: Number(series), reps_range: repeticiones.trim() } : {}),
       ...(ejercicio.exercise_type === 'timed' ? { sets: Number(series), duracion_trabajo_segundos: Number(trabajo), target_minutes: null } : {}),
-      weight_suggestion_kg: peso.trim() ? Number(peso) : null, weight_suggestion_unit: unidad, rest_seconds: Number(descanso),
+      weight_suggestion_kg: pesoModificado ? (peso.trim() ? pesoSugeridoEnKg(Number(peso), unidad) : null) : ejercicio.weight_suggestion_kg, weight_suggestion_unit: unidad, rest_seconds: Number(descanso),
       descanso_entre_ejercicios_segundos: Number(descansoEjercicios), technique_notes: notas.trim(),
     }),
     onSuccess: () => { actualizar(); toast.success('Ejercicio actualizado') },
     onError: (error) => toast.error(extractApiError(error)),
   })
-  if (!editable) return <p className="text-sm">{ejercicio.name} · {ejercicio.sets ?? '—'} series · {ejercicio.reps_range || `${ejercicio.duracion_trabajo_segundos || 0} s`}{ejercicio.weight_suggestion_kg != null ? ` · ${ejercicio.weight_suggestion_kg} ${ejercicio.weight_suggestion_unit || 'kg'}` : ''}</p>
+  if (!editable) return <p className="text-sm">{ejercicio.name} · {ejercicio.sets ?? '—'} series · {ejercicio.reps_range || `${ejercicio.duracion_trabajo_segundos || 0} s`}{ejercicio.weight_suggestion_kg != null ? ` · ${formatPesoSugerido(ejercicio.weight_suggestion_kg, ejercicio.weight_suggestion_unit)}` : ''}</p>
   return <form className="space-y-2 rounded-xl border border-neutral-200 p-4 dark:border-neutral-800" onSubmit={(event) => { event.preventDefault(); guardar.mutate() }}>
     <h4 className="font-semibold">{ejercicio.name}</h4>
     {ejercicio.exercise_type === 'strength' && <div className="grid gap-2 sm:grid-cols-2"><label>Series<input className="input" type="number" min="1" max="20" required value={series} onChange={(event) => setSeries(event.target.value)} /></label><label>Repeticiones<input className="input" required pattern="[0-9]{1,3}(-[0-9]{1,3})?" value={repeticiones} onChange={(event) => setRepeticiones(event.target.value)} /></label></div>}
     {ejercicio.exercise_type === 'timed' && <div className="grid gap-2 sm:grid-cols-2"><label>Series<input className="input" type="number" min="1" max="20" required value={series} onChange={(event) => setSeries(event.target.value)} /></label><label>Trabajo en segundos<input className="input" type="number" min="1" max="36000" required value={trabajo} onChange={(event) => setTrabajo(event.target.value)} /></label></div>}
-    <div className="grid gap-2 sm:grid-cols-3"><label>Peso sugerido<input className="input" type="number" min="0" step="any" value={peso} onChange={(event) => setPeso(event.target.value)} /></label><label>Unidad<select className="input" value={unidad} onChange={(event) => setUnidad(event.target.value as 'kg' | 'lb')}><option value="kg">kg</option><option value="lb">lb</option></select></label><label>Descanso en segundos<input className="input" type="number" min="0" max="600" required value={descanso} onChange={(event) => setDescanso(event.target.value)} /></label></div>
+    <div className="grid gap-2 sm:grid-cols-3"><label>Peso sugerido<input className="input" type="number" min="0" step="any" value={peso} onChange={(event) => { setPeso(event.target.value); setPesoModificado(true) }} /></label><label>Unidad<select className="input" value={unidad} onChange={(event) => { const nuevaUnidad = event.target.value as 'kg' | 'lb'; if (peso.trim()) setPeso(String(pesoSugeridoParaMostrar(pesoSugeridoEnKg(Number(peso), unidad), nuevaUnidad))); setUnidad(nuevaUnidad) }}><option value="kg">kg</option><option value="lb">lb</option></select></label><label>Descanso en segundos<input className="input" type="number" min="0" max="600" required value={descanso} onChange={(event) => setDescanso(event.target.value)} /></label></div>
     <label className="block">Descanso entre ejercicios (segundos)<input className="input" type="number" min="0" max="600" required value={descansoEjercicios} onChange={(event) => setDescansoEjercicios(event.target.value)} /></label>
     <label className="block">Indicaciones técnicas<textarea className="input" value={notas} onChange={(event) => setNotas(event.target.value)} /></label>
     <button className="btn-secondary" disabled={guardar.isPending}>Guardar ejercicio</button>

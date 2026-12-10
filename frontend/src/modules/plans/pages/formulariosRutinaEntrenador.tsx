@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { plansApi } from '../api/plansApi'
-import { extractApiError } from '@/shared/lib/utils'
+import { extractApiError, pesoSugeridoEnKg, pesoSugeridoParaMostrar } from '@/shared/lib/utils'
 import type { DayLabel, DayOfWeek, MuscleGroup, TrainingPlan, WorkoutDay } from '@/shared/types'
 
 export function NuevaRutinaEntrenador({ cliente, creada }: { cliente: { id: number; nombre: string }; creada: (plan: TrainingPlan) => void }) {
@@ -75,7 +75,7 @@ export function NuevoEjercicioEntrenador({ dia, actualizar }: { dia: WorkoutDay;
   const catalogo = useQuery({ queryKey: ['catalogo-entrenador', busqueda], queryFn: () => plansApi.catalogExercises({ search: busqueda }), enabled: abierto && busqueda.trim().length >= 2 })
   const seleccionado = catalogo.data?.results.find((item) => item.id === Number(catalogoId))
   const guardar = useMutation({
-    mutationFn: () => plansApi.createExercise({ workout_day: dia.id, catalogo_ejercicio: seleccionado!.id, name: seleccionado!.nombre, muscle_group: grupo as MuscleGroup, exercise_type: tipo, sets: Number(series), reps_range: tipo === 'strength' ? reps : '', target_minutes: null, duracion_trabajo_segundos: tipo === 'timed' ? Number(segundos) : null, rest_seconds: Number(descanso), descanso_entre_ejercicios_segundos: Number(descansoEjercicios), weight_suggestion_kg: peso === '' ? null : Number(peso), weight_suggestion_unit: unidad, technique_notes: notas.trim(), order: Math.max(-1, ...dia.exercises.map((item) => item.order)) + 1 }),
+    mutationFn: () => plansApi.createExercise({ workout_day: dia.id, catalogo_ejercicio: seleccionado!.id, name: seleccionado!.nombre, muscle_group: grupo as MuscleGroup, exercise_type: tipo, sets: Number(series), reps_range: tipo === 'strength' ? reps : '', target_minutes: null, duracion_trabajo_segundos: tipo === 'timed' ? Number(segundos) : null, rest_seconds: Number(descanso), descanso_entre_ejercicios_segundos: Number(descansoEjercicios), weight_suggestion_kg: peso.trim() === '' ? null : pesoSugeridoEnKg(Number(peso), unidad), weight_suggestion_unit: unidad, technique_notes: notas.trim(), order: Math.max(-1, ...dia.exercises.map((item) => item.order)) + 1 }),
     onSuccess: () => { setAbierto(false); setBusqueda(''); setCatalogoId(''); setGrupo(''); setTipo('strength'); setSeries(''); setReps(''); setSegundos(''); setPeso(''); setUnidad('kg'); setNotas(''); setDescanso(''); setDescansoEjercicios('0'); actualizar(); toast.success('Ejercicio agregado') },
     onError: (error) => toast.error(extractApiError(error)),
   })
@@ -93,7 +93,7 @@ export function NuevoEjercicioEntrenador({ dia, actualizar }: { dia: WorkoutDay;
     <label className="block">Descanso entre series (segundos)<input className="input" type="number" min="0" max="600" required value={descanso} onChange={(event) => setDescanso(event.target.value)} /></label>
     <label className="block">Descanso después del ejercicio (segundos)<input className="input" type="number" min="0" max="600" required value={descansoEjercicios} onChange={(event) => setDescansoEjercicios(event.target.value)} /></label>
     <label className="block">Carga indicada (opcional)<input className="input" type="number" min="0" step="any" value={peso} onChange={(event) => setPeso(event.target.value)} /></label>
-    <label className="block">Unidad<select className="input" value={unidad} onChange={(event) => setUnidad(event.target.value as 'kg' | 'lb')}><option value="kg">kg</option><option value="lb">lb</option></select></label>
+    <label className="block">Unidad<select className="input" value={unidad} onChange={(event) => { const nuevaUnidad = event.target.value as 'kg' | 'lb'; if (peso.trim()) setPeso(String(pesoSugeridoParaMostrar(pesoSugeridoEnKg(Number(peso), unidad), nuevaUnidad))); setUnidad(nuevaUnidad) }}><option value="kg">kg</option><option value="lb">lb</option></select></label>
     <label className="block">Indicaciones del entrenador<textarea className="input" value={notas} onChange={(event) => setNotas(event.target.value)} /></label>
     <button className="btn-primary" disabled={!seleccionado || guardar.isPending}>Guardar ejercicio nuevo</button>{' '}<button type="button" className="btn-secondary" onClick={() => setAbierto(false)}>Cancelar</button>
   </form>

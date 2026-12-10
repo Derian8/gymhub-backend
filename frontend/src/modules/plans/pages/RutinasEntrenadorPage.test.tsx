@@ -1,6 +1,8 @@
 import { fireEvent, waitFor } from '@testing-library/react'
 import { renderWithProviders } from '@/test/utils'
 import { RutinasEntrenadorPage } from './RutinasEntrenadorPage'
+import { NuevoEjercicioEntrenador } from './formulariosRutinaEntrenador'
+import type { WorkoutDay } from '@/shared/types'
 
 const listar = vi.fn()
 const dias = vi.fn()
@@ -10,6 +12,8 @@ const compartir = vi.fn()
 const plantillas = vi.fn()
 const aplicar = vi.fn()
 const clientes = vi.fn()
+const catalogo = vi.fn()
+const crearEjercicio = vi.fn()
 vi.mock('@/modules/progress/api/progressApi', () => ({ progressApi: { sesionesAsignadas: vi.fn().mockResolvedValue({ results: [], next: null, previous: null }) } }))
 vi.mock('@/shared/api/client', () => ({ apiClient: { get: (...args: unknown[]) => clientes(...args) } }))
 vi.mock('../api/plansApi', () => ({ plansApi: {
@@ -19,6 +23,8 @@ vi.mock('../api/plansApi', () => ({ plansApi: {
   createRevision: vi.fn(),
   savePlanAsTemplate: (...args: unknown[]) => compartir(...args),
   updateExercise: (...args: unknown[]) => editar(...args),
+  catalogExercises: (...args: unknown[]) => catalogo(...args),
+  createExercise: (...args: unknown[]) => crearEjercicio(...args),
   trainingTemplates: (...args: unknown[]) => plantillas(...args),
   applyTrainingTemplate: (...args: unknown[]) => aplicar(...args),
 } }))
@@ -41,6 +47,44 @@ describe('RutinasEntrenadorPage', () => {
     fireEvent.change(await findByLabelText('Descanso en segundos'), { target: { value: '150' } })
     fireEvent.click(await findByRole('button', { name: 'Guardar ejercicio' }))
     await waitFor(() => expect(editar).toHaveBeenCalledWith(5, expect.objectContaining({ rest_seconds: 150 })))
+  })
+
+  it('muestra libras correctamente y conserva la carga al editar otra propiedad', async () => {
+    dias.mockResolvedValue({ results: [{ id: 4, name: 'Día 1', exercises: [{ id: 5, name: 'Press', exercise_type: 'strength', sets: 4, reps_range: '8-10', weight_suggestion_kg: 49.8951607, weight_suggestion_unit: 'lb', rest_seconds: 120 }] }], next: null })
+    const { findByRole, findByLabelText } = renderWithProviders(<RutinasEntrenadorPage />)
+    fireEvent.click(await findByRole('button', { name: 'Cliente · Rutina' }))
+    expect(await findByLabelText('Peso sugerido')).toHaveValue(110)
+    fireEvent.change(await findByLabelText('Descanso en segundos'), { target: { value: '150' } })
+    fireEvent.click(await findByRole('button', { name: 'Guardar ejercicio' }))
+    await waitFor(() => expect(editar).toHaveBeenCalledWith(5, expect.objectContaining({ weight_suggestion_kg: expect.closeTo(49.8951607, 5), weight_suggestion_unit: 'lb' })))
+  })
+
+  it('cambia la unidad sin alterar la carga almacenada', async () => {
+    dias.mockResolvedValue({ results: [{ id: 4, name: 'Día 1', exercises: [{ id: 5, name: 'Press', exercise_type: 'strength', sets: 4, reps_range: '8-10', weight_suggestion_kg: 49.8951607, weight_suggestion_unit: 'lb', rest_seconds: 120 }] }], next: null })
+    const { findByRole, findByLabelText } = renderWithProviders(<RutinasEntrenadorPage />)
+    fireEvent.click(await findByRole('button', { name: 'Cliente · Rutina' }))
+    fireEvent.change(await findByLabelText('Unidad'), { target: { value: 'kg' } })
+    expect(await findByLabelText('Peso sugerido')).toHaveValue(49.9)
+    fireEvent.click(await findByRole('button', { name: 'Guardar ejercicio' }))
+    await waitFor(() => expect(editar).toHaveBeenCalledWith(5, expect.objectContaining({ weight_suggestion_kg: 49.8951607, weight_suggestion_unit: 'kg' })))
+  })
+
+  it('guarda en kilogramos una carga nueva introducida en libras', async () => {
+    catalogo.mockReset().mockResolvedValue({ results: [{ id: 7, nombre: 'Press', imagen_url: '/press.png' }], next: null })
+    crearEjercicio.mockReset().mockResolvedValue({})
+    const { findByRole, findByLabelText } = renderWithProviders(<NuevoEjercicioEntrenador dia={{ id: 4, name: 'Día 1', exercises: [] } as unknown as WorkoutDay} actualizar={() => {}} />)
+    fireEvent.click(await findByRole('button', { name: 'Agregar ejercicio' }))
+    fireEvent.change(await findByLabelText('Buscar en el catálogo'), { target: { value: 'Press' } })
+    await findByRole('option', { name: 'Press' })
+    fireEvent.change(await findByLabelText('Ejercicio con demostración'), { target: { value: '7' } })
+    fireEvent.change(await findByLabelText('Grupo muscular'), { target: { value: 'chest' } })
+    fireEvent.change(await findByLabelText('Series'), { target: { value: '4' } })
+    fireEvent.change(await findByLabelText('Repeticiones'), { target: { value: '8-10' } })
+    fireEvent.change(await findByLabelText('Descanso entre series (segundos)'), { target: { value: '120' } })
+    fireEvent.change(await findByLabelText('Unidad'), { target: { value: 'lb' } })
+    fireEvent.change(await findByLabelText('Carga indicada (opcional)'), { target: { value: '110' } })
+    fireEvent.click(await findByRole('button', { name: 'Guardar ejercicio nuevo' }))
+    await waitFor(() => expect(crearEjercicio).toHaveBeenCalledWith(expect.objectContaining({ weight_suggestion_kg: expect.closeTo(49.8951607, 5), weight_suggestion_unit: 'lb' })))
   })
 
   it('pide confirmación antes de publicar o compartir', async () => {
