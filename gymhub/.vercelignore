@@ -9,3 +9,5 @@ htmlcov
 *.log
 .env
 .env.*
+.piloto_privado
+.piloto_privado/**
