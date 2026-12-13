@@ -248,12 +248,15 @@ def notify_alert_created(alert):
 
 
 def generate_inactivity_alerts(today=None):
+    from users.identificacion_muestra import excluir_ficticios
+
     today = today or timezone.localdate()
     created = 0
     checked = 0
-    for member in MemberProfile.objects.filter(is_active=True).select_related(
+    miembros = MemberProfile.objects.filter(is_active=True).select_related(
         'user', 'trainer_asignado'
-    ).iterator():
+    )
+    for member in excluir_ficticios(miembros, 'pk').iterator():
         checked += 1
         alert, was_created = create_alert_if_needed(member, today=today)
         if was_created and alert:

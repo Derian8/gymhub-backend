@@ -3,7 +3,7 @@ import io
 from datetime import timedelta
 from decimal import Decimal
 
-from django.db.models import Count, OuterRef, Prefetch, Subquery, Sum
+from django.db.models import Count, OuterRef, Prefetch, Q, Subquery, Sum
 from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 from attendance.models import Attendance
 from users.models import AuditLog, MemberProfile, PerfilGimnasio
 from users.permissions import IsAdministrator
+from users.identificacion_muestra import excluir_ficticios, perfiles_ficticios_identificados
 
 from .models import MemberSubscription, PaymentRecord, SeguimientoCobro
 from .services import (
@@ -92,8 +93,15 @@ def _datos_dashboard_administrador():
         schedule__due_date__gte=hoy,
         schedule__due_date__lte=fin_cobros_proximos,
     ).order_by('schedule__due_date', 'id')
+    cobros_vencidos = excluir_ficticios(cobros_vencidos, 'schedule__member_id')
+    cobros_proximos = excluir_ficticios(cobros_proximos, 'schedule__member_id')
     pagos_mes = PaymentRecord.objects.filter(
         status='paid', paid_at__date__gte=inicio_mes, paid_at__date__lte=hoy,
+    )
+    condicion_muestra = Q(schedule__member_id__in=perfiles_ficticios_identificados())
+    totales_mes = pagos_mes.aggregate(
+        real=Sum('amount', filter=~condicion_muestra),
+        muestra=Sum('amount', filter=condicion_muestra),
     )
     resumen_vencidos = cobros_vencidos.aggregate(cantidad=Count('id'), total=Sum('amount'))
     resumen_proximos = cobros_proximos.aggregate(cantidad=Count('id'), total=Sum('amount'))
@@ -116,7 +124,8 @@ def _datos_dashboard_administrador():
             'current_clients': total_al_dia,
             'current_clients_pct': round((total_al_dia / total_clientes) * 100, 1) if total_clientes else 0,
             'active_clients': total_clientes,
-            'collected_this_month': str(pagos_mes.aggregate(total=Sum('amount'))['total'] or Decimal('0')),
+            'collected_this_month': str(totales_mes['real'] or Decimal('0')),
+            'pagos_ficticios_mes': str(totales_mes['muestra'] or Decimal('0')),
             'due_soon_count': resumen_proximos['cantidad'],
             'due_soon_amount': str(resumen_proximos['total'] or Decimal('0')),
             'overdue_count': resumen_vencidos['cantidad'],
@@ -184,6 +193,8 @@ def _datos_reporte(inicio, fin):
     pagos_cobrados = PaymentRecord.objects.select_related(
         'schedule__member__user', 'schedule__subscription', 'registrado_por'
     ).filter(status='paid', paid_at__date__range=(inicio, fin))
+    pagos = excluir_ficticios(pagos, 'schedule__member_id')
+    pagos_cobrados = excluir_ficticios(pagos_cobrados, 'schedule__member_id')
     asistencias = Attendance.objects.select_related(
         'member__user', 'checked_in_by'
     ).filter(attendance_date__range=(inicio, fin))
@@ -209,6 +220,7 @@ def _datos_reporte(inicio, fin):
     vencidos = PaymentRecord.objects.select_related(
         'schedule__member__user'
     ).filter(status='late').order_by('schedule__member_id', '-schedule__due_date', '-id')
+    vencidos = excluir_ficticios(vencidos, 'schedule__member_id')
     for pago in vencidos:
         cliente = pago.schedule.member
         if cliente.id in clientes_alertados:
@@ -332,6 +344,7 @@ class AdminReportExportView(APIView):
             queryset = PaymentRecord.objects.select_related(
                 'schedule__member__user', 'schedule__subscription'
             ).filter(status='paid', paid_at__date__range=(inicio, fin)).order_by('paid_at', 'id')
+            queryset = excluir_ficticios(queryset, 'schedule__member_id')
             for pago in queryset:
                 usuario = pago.schedule.member.user
                 writer.writerow([

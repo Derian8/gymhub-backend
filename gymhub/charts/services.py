@@ -379,11 +379,13 @@ def build_trainer_charts(trainer_profile, user, filters=None):
         session_counts[key] += 1
 
     paid_amounts = defaultdict(float)
-    for record in PaymentRecord.objects.filter(
+    from users.identificacion_muestra import excluir_ficticios
+
+    for record in excluir_ficticios(PaymentRecord.objects.filter(
         schedule__member_id__in=member_ids,
         status='paid',
         paid_at__date__gte=_month_bucket_labels()[0],
-    ).order_by('paid_at'):
+    ), 'schedule__member_id').order_by('paid_at'):
         key = record.paid_at.date().replace(day=1).strftime('%Y-%m')
         paid_amounts[key] += float(record.amount)
 

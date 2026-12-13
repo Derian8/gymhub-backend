@@ -11,6 +11,7 @@ from plans.models import (
 )
 from progress.models import ExerciseLog, WorkoutSession
 from users.models import User
+from users.demo import reiniciar_demo
 
 pytestmark = pytest.mark.django_db
 
@@ -81,10 +82,7 @@ def test_dos_reinicios_conservan_biblioteca_medios_y_asignaciones_ajenas(
         for modelo, consulta in modelos.items()
     }
     for _ in range(2):
-        respuesta = admin_client.post(
-            '/api/admin/demo/', {'confirmado': True}, format='json',
-        )
-        assert respuesta.status_code == 200, respuesta.data
+        reiniciar_demo()
         principal.refresh_from_db()
         vigente = principal.memberprofile.plans.get(status='active')
         assert vigente.name == 'Gimnasio · Empuje, tirón y piernas'

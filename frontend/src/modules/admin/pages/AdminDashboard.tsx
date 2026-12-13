@@ -43,6 +43,7 @@ export function AdminDashboard() {
           <div className="grid divide-y divide-neutral-200 dark:divide-neutral-800 xl:grid-cols-[0.85fr_1.15fr] xl:divide-x xl:divide-y-0">
             <div className="min-w-0 space-y-5 p-4 sm:p-6">
               <h3 className="text-sm font-semibold text-neutral-900 dark:text-white">Clientes</h3>
+              {Number(data.commercial.pagos_ficticios_mes || 0) > 0 && <p className="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-200">Pagos de muestra este mes: {formatCurrency(data.commercial.pagos_ficticios_mes!)}. Son ficticios y no se incluyen en los ingresos reales.</p>}
               <Link to="/members" aria-label={`Clientes activos: ${data.commercial.active_clients}`} className="group flex min-w-0 items-center justify-between gap-3 rounded-xl py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                 <span className="flex min-w-0 items-center gap-3">
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400"><Users size={19} /></span>

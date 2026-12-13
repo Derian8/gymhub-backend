@@ -15,6 +15,7 @@ vi.mock('../hooks/useAdminReport', () => ({
         current_clients_pct: 75,
         active_clients: 24,
         collected_this_month: '425000',
+        pagos_ficticios_mes: '50000',
         due_soon_count: 2,
         due_soon_amount: '50000',
         overdue_count: 1,
@@ -48,6 +49,7 @@ describe('AdminDashboard', () => {
     expect(view.getByText('Clientes activos')).toBeInTheDocument()
     expect(view.getByText('24')).toBeInTheDocument()
     expect(view.getByText('Membresías al día')).toBeInTheDocument()
+    expect(view.getByText(/Son ficticios y no se incluyen en los ingresos reales/)).toBeInTheDocument()
     expect(view.getByText('18 de 24')).toBeInTheDocument()
     expect(view.getByText('Próximos cobros')).toBeInTheDocument()
     expect(view.getByText('Cobros vencidos')).toBeInTheDocument()

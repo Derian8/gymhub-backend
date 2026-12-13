@@ -43,7 +43,23 @@ def test_fallo_revierte_todos_los_casos(tmp_path):
     connection.ensure_connection()
     with override_settings(SETTINGS_MODULE='gymhub.settings_piloto_local', BASE_DIR=tmp_path, RESEND_HABILITADO=False):
         with patch.dict(connection.settings_dict, {'NAME': str(tmp_path / '.piloto_privado' / 'piloto.sqlite3')}):
-            with patch('users.management.commands.preparar_casos_piloto_local.PaymentRecord.objects.create', side_effect=RuntimeError('fallo')):
+            with patch('users.casos_muestra.PaymentRecord.objects.create', side_effect=RuntimeError('fallo')):
                 with pytest.raises(RuntimeError):
                     call_command('preparar_casos_piloto_local')
             assert not get_user_model().objects.filter(username__startswith='piloto_ficticio_').exists()
+
+
+@pytest.mark.django_db
+def test_colision_de_correo_sin_distinguir_mayusculas_no_cambia_datos(tmp_path):
+    usuario = get_user_model().objects.create_user(
+        username='cuenta_existente', email='PILOTO_FICTICIO_CLIENTE_01@example.invalid',
+    )
+    connection.ensure_connection()
+    with override_settings(SETTINGS_MODULE='gymhub.settings_piloto_local', BASE_DIR=tmp_path, RESEND_HABILITADO=False):
+        with patch.dict(connection.settings_dict, {'NAME': str(tmp_path / '.piloto_privado' / 'piloto.sqlite3')}):
+            with pytest.raises(CommandError, match='Ya existen'):
+                call_command('preparar_casos_piloto_local')
+    usuario.refresh_from_db()
+    assert usuario.username == 'cuenta_existente'
+    assert not get_user_model().objects.filter(username__startswith='piloto_ficticio_').exists()
+    assert not PaymentRecord.objects.exists()

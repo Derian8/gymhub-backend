@@ -260,6 +260,7 @@ export interface AdminDashboardOverview {
     current_clients_pct: number
     active_clients: number
     collected_this_month: string
+    pagos_ficticios_mes?: string
     due_soon_count: number
     due_soon_amount: string
     overdue_count: number

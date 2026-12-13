@@ -380,9 +380,9 @@ def get_member_risk_snapshot(member):
         last_progress = ProgressLog.objects.filter(member=member).first()
         last_progress_at = last_progress.recorded_at if last_progress else None
 
-    days_since_last_checkin = _days_since(last_checkin_at.date()) if last_checkin_at else None
-    days_since_last_session = _days_since(last_session_at.date()) if last_session_at else None
-    days_since_last_progress = _days_since(last_progress_at.date()) if last_progress_at else None
+    days_since_last_checkin = _days_since(timezone.localdate(last_checkin_at)) if last_checkin_at else None
+    days_since_last_session = _days_since(timezone.localdate(last_session_at)) if last_session_at else None
+    days_since_last_progress = _days_since(timezone.localdate(last_progress_at)) if last_progress_at else None
 
     payment_status = latest_payment.status if latest_payment else None
     days_until_due = None
@@ -667,16 +667,18 @@ def get_admin_overview(user, incluir_indicadores=False):
         status__in=['new', 'in_follow_up'],
     ).count()
 
-    revenue_this_month = float(PaymentRecord.objects.filter(
+    from users.identificacion_muestra import excluir_ficticios
+
+    revenue_this_month = float(excluir_ficticios(PaymentRecord.objects.filter(
         schedule__member_id__in=member_ids,
         status='paid',
         paid_at__date__gte=month_start,
-    ).aggregate(total=Sum('amount'))['total'] or 0)
+    ), 'schedule__member_id').aggregate(total=Sum('amount'))['total'] or 0)
     active_subscriptions = list(
-        MemberSubscription.objects.filter(
+        excluir_ficticios(MemberSubscription.objects.filter(
             member_id__in=member_ids,
             is_active=True,
-        ).select_related('plan')
+        ), 'member_id').select_related('plan')
     )
     active_subscriptions_count = len(active_subscriptions)
     estimated_mrr = round(sum(
@@ -685,12 +687,12 @@ def get_admin_overview(user, incluir_indicadores=False):
     ), 2)
     expected_revenue_this_month = round(sum(
         float(record.amount)
-        for record in PaymentRecord.objects.filter(
+        for record in excluir_ficticios(PaymentRecord.objects.filter(
             schedule__member_id__in=member_ids,
             schedule__due_date__gte=month_start,
             schedule__due_date__lte=today,
             status__in=['pending', 'late'],
-        )
+        ), 'schedule__member_id')
     ), 2)
 
     new_members_this_month = miembros.filter(join_date__gte=month_start).count()

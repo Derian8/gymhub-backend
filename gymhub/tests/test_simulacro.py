@@ -94,7 +94,9 @@ def test_distribucion_exacta_y_reinicio_sin_duplicados(simulacro, admin_client):
         resumen = admin_client.get('/api/admin/dashboard/').data['commercial']
         assert resumen['active_clients'] == 95
         assert resumen['current_clients'] == 85
-        assert resumen['overdue_count'] == 10
+        # Los nueve clientes sintéticos identificados no se suman a cobros reales.
+        # El cliente principal usa una cuenta separada y conserva su estado operativo.
+        assert resumen['overdue_count'] == 1
         assert admin_client.get('/api/members/').data['count'] == 100
 
 

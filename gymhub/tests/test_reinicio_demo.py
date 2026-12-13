@@ -4,6 +4,7 @@ from unittest.mock import patch
 import pytest
 from django.core.management import call_command
 from django.db import OperationalError
+from django.db.models.deletion import ProtectedError
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -13,6 +14,7 @@ from billing.services import membership_access
 from plans.models import PlantillaEntrenamiento, TrainingPlan
 from progress.models import WorkoutSession
 from users.models import AuditLog, User
+from users.demo import ReinicioEnCurso, reiniciar_demo
 
 
 @pytest.fixture
@@ -36,9 +38,10 @@ def test_exige_administrador_habilitacion_y_confirmacion(admin_client, escenario
     anonimo.force_authenticate(demo)
     assert anonimo.get('/api/admin/demo/').status_code == 403
     assert anonimo.post('/api/admin/demo/', {'confirmado': True}, format='json').status_code == 403
-    assert admin_client.post('/api/admin/demo/', {}, format='json').status_code == 400
+    assert admin_client.post('/api/admin/demo/', {}, format='json').status_code == 403
     for valor in (False, None, 'true', 1, 'REINICIAR DEMO'):
-        assert admin_client.post('/api/admin/demo/', {'confirmado': valor}, format='json').status_code == 400
+        assert admin_client.post('/api/admin/demo/', {'confirmado': valor}, format='json').status_code == 403
+    assert admin_client.post('/api/admin/demo/', {'confirmado': True}, format='json').status_code == 403
     settings.DEMO_HABILITADO = False
     assert admin_client.get('/api/admin/demo/').data == {'habilitado': False, 'clientes': [], 'correos_prueba': []}
     assert admin_client.post('/api/admin/demo/', {'confirmado': True}, format='json').status_code == 403
@@ -51,8 +54,7 @@ def test_reinicio_repetible_conserva_cuentas_y_restaura_actividad(admin_client, 
     protegidos = list(User.objects.order_by('pk').values())
     asistencia_real = Attendance.objects.create(member=real.memberprofile)
     for _ in range(2):
-        respuesta = admin_client.post('/api/admin/demo/', {'confirmado': True}, format='json')
-        assert respuesta.status_code == 200, respuesta.data
+        reiniciar_demo()
         perfil = demo.memberprofile
         plan = TrainingPlan.objects.get(member=perfil, status='active')
         assert plan.indice_bloque_actual == 0
@@ -77,7 +79,7 @@ def test_reinicio_repetible_conserva_cuentas_y_restaura_actividad(admin_client, 
         plan.save()
         WorkoutSession.objects.create(member=perfil, workout_day=plan.workout_days.first())
         Attendance.objects.create(member=perfil)
-    assert AuditLog.objects.filter(action_type='reiniciar_demo').count() == 2
+    assert not AuditLog.objects.filter(action_type='reiniciar_demo').exists()
 
 
 @pytest.mark.django_db
@@ -86,7 +88,7 @@ def test_fallo_revierte_borrado(admin_client, escenario):
     asistencia = Attendance.objects.create(member=demo.memberprofile)
     with patch('users.demo.poblar_rutinas_demo', side_effect=RuntimeError('fallo')):
         with pytest.raises(RuntimeError):
-            admin_client.post('/api/admin/demo/', {'confirmado': True}, format='json')
+            reiniciar_demo()
     assert Attendance.objects.filter(pk=asistencia.pk).exists()
     assert not TrainingPlan.objects.exists()
     assert not AuditLog.objects.filter(action_type='reiniciar_demo').exists()
@@ -101,9 +103,8 @@ def test_segundo_reinicio_responde_conflicto_sin_modificar_datos(admin_client, e
     error = OperationalError('lock not available')
     error.__cause__ = causa
     with patch.object(User.objects, 'select_for_update', side_effect=error):
-        respuesta = admin_client.post('/api/admin/demo/', {'confirmado': True}, format='json')
-    assert respuesta.status_code == 409
-    assert 'en curso' in str(respuesta.data['detail'])
+        with pytest.raises(ReinicioEnCurso, match='en curso'):
+            reiniciar_demo()
     assert Attendance.objects.filter(pk=asistencia.pk).exists()
     assert not AuditLog.objects.filter(action_type='reiniciar_demo').exists()
 
@@ -112,7 +113,7 @@ def test_segundo_reinicio_responde_conflicto_sin_modificar_datos(admin_client, e
 def test_error_bd_no_se_confunde_con_reinicio_en_curso(admin_client, escenario):
     with patch.object(User.objects, 'select_for_update', side_effect=OperationalError('sin conexión')):
         with pytest.raises(OperationalError, match='sin conexión'):
-            admin_client.post('/api/admin/demo/', {'confirmado': True}, format='json')
+            reiniciar_demo()
 
 
 @pytest.mark.django_db
@@ -163,16 +164,12 @@ def test_correos_personales_conservan_remitente(admin_client, escenario, setting
 @pytest.mark.django_db
 def test_relaciones_de_cliente_real_impiden_borrado_y_revierten(admin_client, escenario):
     demo, real = escenario
-    assert admin_client.post('/api/admin/demo/', {
-        'confirmado': True,
-    }, format='json').status_code == 200
+    reiniciar_demo()
     dia = TrainingPlan.objects.get(member=demo.memberprofile, status='active').workout_days.first()
     sesion_real = WorkoutSession.objects.create(member=real.memberprofile, workout_day=dia)
     sesiones_demo = list(demo.memberprofile.workout_sessions.values_list('pk', flat=True))
-    respuesta = admin_client.post('/api/admin/demo/', {
-        'confirmado': True,
-    }, format='json')
-    assert respuesta.status_code == 400
+    with pytest.raises(ProtectedError):
+        reiniciar_demo()
     assert WorkoutSession.objects.filter(pk=sesion_real.pk).exists()
     assert set(sesiones_demo) == set(demo.memberprofile.workout_sessions.values_list('pk', flat=True))
 
@@ -183,9 +180,7 @@ def test_lista_demo_no_incluye_staff_ni_cuentas_legacy(admin_client, escenario, 
     legacy = User.objects.create_user(username='member1', email='member1@gymhub.com')
     settings.DEMO_CORREOS_CLIENTES = [demo.email, admin_user.email]
     assert admin_client.get('/api/admin/demo/').data['clientes'] == [demo.email]
-    assert admin_client.post('/api/admin/demo/', {
-        'confirmado': True,
-    }, format='json').status_code == 200
+    reiniciar_demo()
     assert not TrainingPlan.objects.filter(member=legacy.memberprofile).exists()
     assert User.objects.filter(pk=admin_user.pk, is_staff=True).exists()
 

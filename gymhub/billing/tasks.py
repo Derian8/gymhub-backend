@@ -7,6 +7,8 @@ from django.utils import timezone
 from django.db import transaction
 import logging
 
+from users.identificacion_muestra import excluir_ficticios
+
 logger = logging.getLogger(__name__)
 
 
@@ -74,6 +76,7 @@ def check_upcoming_payments():
         schedule__due_date__lte=cutoff,
         schedule__due_date__gte=today,
     ).select_related('schedule__member__user', 'schedule__plan', 'schedule__subscription')
+    records = excluir_ficticios(records, 'schedule__member_id')
 
     for record in records:
         member = record.schedule.member
@@ -127,6 +130,7 @@ def check_membership_status_alerts():
         is_active=True,
         status__in=['expiring', 'expired'],
     ).select_related('member__user', 'member__trainer_asignado')
+    subscriptions = excluir_ficticios(subscriptions, 'member_id')
 
     for subscription in subscriptions:
         member = subscription.member
@@ -184,6 +188,7 @@ def check_overdue_payments():
         status='pending',
         schedule__is_active=True,
     ).select_related('schedule__member__user', 'schedule__plan', 'schedule__subscription__plan')
+    pending_records = excluir_ficticios(pending_records, 'schedule__member_id')
 
     for record in pending_records:
         due_date = record.schedule.due_date
