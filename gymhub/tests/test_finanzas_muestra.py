@@ -51,3 +51,8 @@ def test_finanzas_excluyen_muestra_identificada_sin_ocultar_pagos_reales(admin_u
     assert real.email in contenido
     assert antiguo.email not in contenido
     assert PaymentRecord.objects.filter(pk__in=[pago.pk, ficticio.pk]).count() == 2
+    antiguo.is_active = False
+    antiguo.save(update_fields=['is_active'])
+    panel = _datos_dashboard_administrador()['commercial']
+    assert Decimal(panel['collected_this_month']) == Decimal('12345')
+    assert Decimal(panel['pagos_ficticios_mes']) == Decimal('50000')

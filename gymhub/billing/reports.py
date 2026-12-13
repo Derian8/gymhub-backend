@@ -101,7 +101,9 @@ def _datos_dashboard_administrador():
     condicion_muestra = Q(schedule__member_id__in=perfiles_ficticios_identificados())
     totales_mes = pagos_mes.aggregate(
         real=Sum('amount', filter=~condicion_muestra),
-        muestra=Sum('amount', filter=condicion_muestra),
+        muestra=Sum('amount', filter=condicion_muestra & Q(
+            schedule__member__is_active=True, schedule__member__user__is_active=True,
+        )),
     )
     resumen_vencidos = cobros_vencidos.aggregate(cantidad=Count('id'), total=Sum('amount'))
     resumen_proximos = cobros_proximos.aggregate(cantidad=Count('id'), total=Sum('amount'))
