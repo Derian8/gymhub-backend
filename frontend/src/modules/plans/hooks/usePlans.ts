@@ -193,7 +193,7 @@ export function useCreatePlanRevisionMutation() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: plansApi.createRevision,
-    onSuccess: (plan) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.PLANS })
       toast.success('Revisión creada como borrador')
     },

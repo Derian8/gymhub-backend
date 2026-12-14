@@ -187,6 +187,7 @@ function TodayWorkoutPageContent() {
     workoutDay?.today_session_completed,
     workoutDay?.today_session_started,
     workoutDay?.exercises,
+    workoutDay?.progreso_sesion?.ejercicios,
   ])
 
   const handleStartSession = () => {

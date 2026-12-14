@@ -1,6 +1,7 @@
 import { Routes, Route } from 'react-router-dom'
 import { renderWithProviders } from '@/test/utils'
-import { homePathForUser, ProtectedRoute, PublicRoute } from './RouteGuards'
+import { ProtectedRoute, PublicRoute } from './RouteGuards'
+import { homePathForUser } from '@/shared/lib/homePathForUser'
 import { useAuthStore } from '@/shared/store/authStore'
 
 describe('RouteGuards', () => {

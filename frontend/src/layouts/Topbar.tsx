@@ -1,7 +1,7 @@
 import { Search, Menu } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { getAvailableProfiles, useAuthStore } from '@/shared/store/authStore'
-import { homePathForUser } from '@/shared/components/RouteGuards'
+import { homePathForUser } from '@/shared/lib/homePathForUser'
 import type { PerfilUsuario } from '@/shared/types'
 import { cn } from '@/shared/lib/utils'
 import { BrandMark, BrandWordmark, SymbolFrame } from '@/shared/components/Brand'

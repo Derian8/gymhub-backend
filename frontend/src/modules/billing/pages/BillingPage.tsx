@@ -1,4 +1,4 @@
-import { ESTADOS_CLIENTE, obtenerEstadoMembresia } from '@/shared/lib/estadoMembresia'
+import { obtenerEstadoMembresia } from '@/shared/lib/estadoMembresia'
 import { Link, useSearchParams } from 'react-router-dom'
 import { BASE_URL } from '@/shared/api/client'
 import { EstadoCorreos } from '../components/EstadoCorreos'

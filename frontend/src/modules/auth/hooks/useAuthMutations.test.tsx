@@ -63,23 +63,23 @@ function renderMutation(ui: ReactElement, route = '/login') {
 }
 
 function LoginHarness() {
-  const mutation = useLoginMutation()
+  const { mutate } = useLoginMutation()
 
   useEffect(() => {
-    mutation.mutate({
+    mutate({
       email: 'member@test.com',
       password: 'member123!',
     })
-  }, [])
+  }, [mutate])
 
   return <div>Login Trigger</div>
 }
 
 function RegisterHarness() {
-  const mutation = useRegisterMutation()
+  const { mutate } = useRegisterMutation()
 
   useEffect(() => {
-    mutation.mutate({
+    mutate({
       email: 'new.member@test.com',
       first_name: 'New',
       last_name: 'Member',
@@ -87,31 +87,31 @@ function RegisterHarness() {
       password: 'pass123!ABC',
       password2: 'pass123!ABC',
     })
-  }, [])
+  }, [mutate])
 
   return <div>Register Trigger</div>
 }
 
 function LogoutHarness() {
-  const mutation = useLogoutMutation()
+  const { mutate } = useLogoutMutation()
 
   useEffect(() => {
-    mutation.mutate()
-  }, [])
+    mutate()
+  }, [mutate])
 
   return <div>Logout Trigger</div>
 }
 
 function UpdateMeHarness() {
-  const mutation = useUpdateMeMutation()
+  const { mutate } = useUpdateMeMutation()
 
   useEffect(() => {
-    mutation.mutate({
+    mutate({
       email: 'nuevo.correo@gmail.com',
       first_name: 'Nuevo',
       last_name: 'Nombre',
     })
-  }, [])
+  }, [mutate])
 
   return <div>Update Trigger</div>
 }

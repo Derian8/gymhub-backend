@@ -2,20 +2,11 @@ import React from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { getDefaultContext, getResolvedContext, useAuthStore } from '@/shared/store/authStore'
-import type { PerfilUsuario, User } from '@/shared/types'
+import { homePathForUser } from '@/shared/lib/homePathForUser'
 
 interface ProtectedRouteProps {
   children: React.ReactNode
   requiredRole?: 'admin' | 'member' | 'trainer' | 'any'
-}
-
-export function homePathForUser(user: User, context?: PerfilUsuario | null) {
-  const selected = context || user.contexto_predeterminado
-  if (selected === 'cliente') return '/today'
-  if (selected === 'administrador') return '/dashboard/admin'
-  if (selected === 'entrenador' || user.role === 'trainer') return '/dashboard/trainer'
-  if (user.is_staff) return '/dashboard/admin'
-  return '/today'
 }
 
 export function ProtectedRoute({ children, requiredRole = 'any' }: ProtectedRouteProps) {

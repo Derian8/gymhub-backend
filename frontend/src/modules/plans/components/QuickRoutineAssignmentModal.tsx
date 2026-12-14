@@ -45,9 +45,9 @@ export function QuickRoutineAssignmentModal({ client, onClose }: QuickRoutineAss
   const [preview, setPreview] = useState(false)
   const [createFromScratch, setCreateFromScratch] = useState(false)
 
-  const templates = templatesQuery.data?.results ?? []
-  const reusablePlans = plansQuery.data?.pages.flatMap((page) => page.results) ?? []
-  const trainers = administratorsQuery.data ?? []
+  const templates = useMemo(() => templatesQuery.data?.results ?? [], [templatesQuery.data])
+  const reusablePlans = useMemo(() => plansQuery.data?.pages.flatMap((page) => page.results) ?? [], [plansQuery.data])
+  const trainers = useMemo(() => administratorsQuery.data ?? [], [administratorsQuery.data])
   const sourceType = sourceKey.startsWith('draft:')
     ? 'draft'
     : sourceKey.startsWith('plan:')

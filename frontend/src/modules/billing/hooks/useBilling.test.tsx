@@ -39,32 +39,32 @@ function makeQueryClient() {
 }
 
 function CreateSubscriptionHarness({ memberId }: { memberId: number }) {
-  const mutation = useCreateMemberSubscriptionMutation(memberId)
+  const { mutate } = useCreateMemberSubscriptionMutation(memberId)
 
   useEffect(() => {
-    mutation.mutate({
+    mutate({
       member: memberId,
       membership_name: 'Mensual personalizada',
       agreed_price: '72.00',
       start_date: '2026-07-13',
     })
-  }, [memberId])
+  }, [memberId, mutate])
 
   return <div>Crear membresia</div>
 }
 
 function MarkPaymentPaidHarness({ memberId }: { memberId: number }) {
-  const mutation = useMarkPaymentAsPaidMutation(memberId)
+  const { mutate } = useMarkPaymentAsPaidMutation(memberId)
 
   useEffect(() => {
-    mutation.mutate({
+    mutate({
       id: 80,
       payload: {
         payment_reference: 'SINPE-1',
         notes: 'Primer cobro',
       },
     })
-  }, [])
+  }, [mutate])
 
   return <div>Pagar membresia</div>
 }

@@ -5,7 +5,7 @@ import { authApi } from '../api/authApi'
 import { useAuthStore } from '@/shared/store/authStore'
 import { QUERY_KEYS } from '@/shared/constants/queryKeys'
 import { extractApiError } from '@/shared/lib/utils'
-import { homePathForUser } from '@/shared/components/RouteGuards'
+import { homePathForUser } from '@/shared/lib/homePathForUser'
 
 export function useLoginMutation() {
   const navigate = useNavigate()
