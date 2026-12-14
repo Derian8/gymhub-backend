@@ -1,4 +1,5 @@
 """Prepara una cuenta personal y su rutina como borrador, sin registrar pagos."""
+import json
 import os
 import secrets
 import sys
@@ -7,6 +8,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.core.validators import validate_email
@@ -16,6 +18,7 @@ from django.utils.dateparse import parse_date
 from billing.models import MemberSubscription
 from billing.services import initialize_subscription
 from users.audit import registrar_auditoria
+from users.identificacion_muestra import GRUPO_SIN_CORREO_AUTOMATICO
 from users.rutina_personal import crear_rutina_personal
 
 
@@ -32,6 +35,7 @@ class Command(BaseCommand):
         parser.add_argument('--nombre-cliente', required=True)
         parser.add_argument('--inicio', required=True)
         parser.add_argument('--importe', required=True)
+        parser.add_argument('--referencias', help='Archivo JSON privado con referencias provisionales, ordenadas por ejercicio.')
         parser.add_argument('--aplicar', action='store_true')
 
     def handle(self, *args, **options):
@@ -60,6 +64,15 @@ class Command(BaseCommand):
         if not entorno_publico_valido():
             raise CommandError('La preparación pública requiere PostgreSQL y DEBUG desactivado.')
         texto = sys.stdin.read()
+        referencias = None
+        if options['referencias']:
+            try:
+                ruta = Path(options['referencias'])
+                if ruta.stat().st_size > 1024 * 1024:
+                    raise CommandError('El archivo de referencias es demasiado grande.')
+                referencias = json.loads(ruta.read_text(encoding='utf-8'))
+            except (OSError, ValueError) as exc:
+                raise CommandError('No se pudo leer el archivo de referencias.') from exc
         privado = Path(settings.BASE_DIR) / '.piloto_privado'
         if not privado.is_dir() or privado.stat().st_mode & 0o077:
             raise CommandError('El directorio de credenciales debe existir y ser privado.')
@@ -82,6 +95,8 @@ class Command(BaseCommand):
                     username='cliente_personal_piloto', email=correo_cliente,
                     first_name=nombre, password=clave, role='member', requiere_cambio_contrasena=True,
                 )
+                grupo, _ = Group.objects.get_or_create(name=GRUPO_SIN_CORREO_AUTOMATICO)
+                cuenta.groups.add(grupo)
                 perfil = cuenta.memberprofile
                 perfil.trainer_asignado = dueno
                 perfil.save(update_fields=['trainer_asignado'])
@@ -92,7 +107,7 @@ class Command(BaseCommand):
                     grace_period_days=0, auto_generate_next=True, status='pending',
                 )
                 initialize_subscription(membresia)
-                plan = crear_rutina_personal(perfil, texto)
+                plan = crear_rutina_personal(perfil, texto, referencias=referencias)
                 registrar_auditoria(dueno, 'preparar_cliente_personal', 'MemberProfile', perfil.pk, details={
                     'inicio_membresia': inicio.isoformat(), 'plan_borrador_id': plan.pk,
                 })

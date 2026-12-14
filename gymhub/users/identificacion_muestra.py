@@ -4,6 +4,8 @@ from django.db.models import Q
 from .models import MemberProfile
 from .simulacro import DOMINIO_SIMULACRO, GRUPO_SIMULACRO
 
+GRUPO_SIN_CORREO_AUTOMATICO = 'sin_correos_automaticos'
+
 
 def perfiles_ficticios_identificados():
     identificadores = Q(

@@ -5,11 +5,21 @@ from django.conf import settings
 from django.core.mail import send_mail
 from django.utils import timezone
 from django.db import transaction
+from django.db.models import Exists, OuterRef
 import logging
 
-from users.identificacion_muestra import excluir_ficticios
+from users.identificacion_muestra import GRUPO_SIN_CORREO_AUTOMATICO, excluir_ficticios
 
 logger = logging.getLogger(__name__)
+
+
+def _anotar_suspension_correo(registros):
+    from django.contrib.auth import get_user_model
+
+    membresias = get_user_model().groups.through.objects.filter(
+        user_id=OuterRef('schedule__member__user_id'), group__name=GRUPO_SIN_CORREO_AUTOMATICO,
+    )
+    return registros.annotate(omitir_correo_automatico=Exists(membresias))
 
 
 @shared_task(name='billing.tasks.procesar_correos_pendientes')
@@ -76,7 +86,7 @@ def check_upcoming_payments():
         schedule__due_date__lte=cutoff,
         schedule__due_date__gte=today,
     ).select_related('schedule__member__user', 'schedule__plan', 'schedule__subscription')
-    records = excluir_ficticios(records, 'schedule__member_id')
+    records = _anotar_suspension_correo(excluir_ficticios(records, 'schedule__member_id'))
 
     for record in records:
         member = record.schedule.member
@@ -102,13 +112,14 @@ def check_upcoming_payments():
 
             # Email de recordatorio
             try:
-                send_mail(
-                    subject='Recordatorio de pago — PULSO',
-                    message=f"Hola {member.user.get_full_name() or member.user.email},\n\nTu pago del plan '{plan_name}' vence el {due_date}.",
-                    from_email=settings.DEFAULT_FROM_EMAIL,
-                    recipient_list=[member.user.email],
-                    fail_silently=False,
-                )
+                if not record.omitir_correo_automatico:
+                    send_mail(
+                        subject='Recordatorio de pago — PULSO',
+                        message=f"Hola {member.user.get_full_name() or member.user.email},\n\nTu pago del plan '{plan_name}' vence el {due_date}.",
+                        from_email=settings.DEFAULT_FROM_EMAIL,
+                        recipient_list=[member.user.email],
+                        fail_silently=False,
+                    )
             except (SMTPException, OSError):
                 logger.exception(
                     'No se pudo enviar recordatorio de pago',
@@ -188,7 +199,7 @@ def check_overdue_payments():
         status='pending',
         schedule__is_active=True,
     ).select_related('schedule__member__user', 'schedule__plan', 'schedule__subscription__plan')
-    pending_records = excluir_ficticios(pending_records, 'schedule__member_id')
+    pending_records = _anotar_suspension_correo(excluir_ficticios(pending_records, 'schedule__member_id'))
 
     for record in pending_records:
         due_date = record.schedule.due_date
@@ -249,13 +260,14 @@ def check_overdue_payments():
 
             # Email al miembro
             try:
-                send_mail(
-                    subject='Pago vencido — PULSO',
-                    message=f"Hola {member.user.get_full_name() or member.user.email},\n\nTu pago del plan '{plan_name}' está vencido hace {days_overdue} días.",
-                    from_email=settings.DEFAULT_FROM_EMAIL,
-                    recipient_list=[member.user.email],
-                    fail_silently=False,
-                )
+                if not record.omitir_correo_automatico:
+                    send_mail(
+                        subject='Pago vencido — PULSO',
+                        message=f"Hola {member.user.get_full_name() or member.user.email},\n\nTu pago del plan '{plan_name}' está vencido hace {days_overdue} días.",
+                        from_email=settings.DEFAULT_FROM_EMAIL,
+                        recipient_list=[member.user.email],
+                        fail_silently=False,
+                    )
             except (SMTPException, OSError):
                 logger.exception(
                     'No se pudo enviar email de pago vencido',

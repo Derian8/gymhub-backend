@@ -11,6 +11,7 @@ from billing.models import MemberSubscription, PaymentRecord, PaymentSchedule
 from billing.tasks import check_membership_status_alerts, check_overdue_payments, check_upcoming_payments
 from users.casos_muestra import crear_casos_muestra
 from users.models import User
+from users.identificacion_muestra import GRUPO_SIN_CORREO_AUTOMATICO
 from users.simulacro import GRUPO_SIMULACRO
 
 
@@ -31,21 +32,30 @@ def test_tareas_ignoran_casos_ficticios_y_notifican_cliente_real(mailoutbox):
     real = User.objects.create_user(username='real', email='real@example.invalid', role='member')
     calendario_real = PaymentSchedule.objects.create(member=real.memberprofile, due_date=hoy, is_active=True)
     registro_real = PaymentRecord.objects.create(schedule=calendario_real, amount=1000, status='pending')
+    sin_correo = User.objects.create_user(username='sin_correo', email='sin-correo@example.invalid', role='member')
+    sin_correo.groups.add(Group.objects.create(name=GRUPO_SIN_CORREO_AUTOMATICO))
+    calendario_sin_correo = PaymentSchedule.objects.create(member=sin_correo.memberprofile, due_date=hoy, is_active=True)
+    registro_sin_correo = PaymentRecord.objects.create(schedule=calendario_sin_correo, amount=1000, status='pending')
 
     check_upcoming_payments()
     assert len(mailoutbox) == 1 and mailoutbox[0].to == [real.email]
     assert not Notification.objects.filter(user=muestra.user).exists()
     assert not Notification.objects.filter(user=antiguo).exists()
+    assert Notification.objects.filter(user=sin_correo).exists()
 
     registro_real.schedule.due_date = hoy - timedelta(days=10)
     registro_real.schedule.save(update_fields=['due_date'])
     registro_muestra.schedule.due_date = hoy - timedelta(days=10)
     registro_muestra.schedule.save(update_fields=['due_date'])
+    calendario_sin_correo.due_date = hoy - timedelta(days=10)
+    calendario_sin_correo.save(update_fields=['due_date'])
     check_overdue_payments()
     registro_real.refresh_from_db()
     registro_muestra.refresh_from_db()
+    registro_sin_correo.refresh_from_db()
     assert registro_real.status == 'late'
     assert registro_muestra.status == 'pending'
+    assert registro_sin_correo.status == 'late'
     assert len(mailoutbox) == 2 and mailoutbox[-1].to == [real.email]
 
     check_membership_status_alerts()

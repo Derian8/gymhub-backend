@@ -2,13 +2,15 @@
 import re
 
 from django.core.management.base import CommandError
+from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
 from django.db import transaction
 from django.utils import timezone
 
 from plans.models import Exercise, TrainingPlan, WorkoutDay
 
 
-def crear_rutina_personal(cliente, texto):
+def crear_rutina_personal(cliente, texto, referencias=None):
     if not cliente.trainer_asignado_id:
         raise CommandError('El cliente necesita un responsable asignado.')
     if cliente.plans.filter(name='Rutina personal - borrador privado').exists():
@@ -23,6 +25,23 @@ def crear_rutina_personal(cliente, texto):
         secciones.append([[campo.strip() for campo in linea.strip('|').split('|')] for linea in filas])
     if [len(filas) for filas in secciones] != [9, 8, 12]:
         raise CommandError('La transcripción no contiene todos los ejercicios esperados.')
+    nombres = [fila[1] for filas in (secciones[0], secciones[1], secciones[2], secciones[0]) for fila in filas]
+    if referencias is not None:
+        if not isinstance(referencias, list) or len(referencias) != len(nombres):
+            raise CommandError('Las referencias no coinciden con la cantidad de ejercicios.')
+        validar_url = URLValidator(schemes=['https'])
+        for nombre, referencia in zip(nombres, referencias):
+            if not isinstance(referencia, dict) or referencia.get('name') != nombre:
+                raise CommandError('Las referencias no corresponden a la secuencia de la rutina.')
+            for campo in ('imagen_referencia_url', 'video_url'):
+                url = referencia.get(campo) or ''
+                if not isinstance(url, str):
+                    raise CommandError('Una referencia visual no es válida.')
+                if url:
+                    try:
+                        validar_url(url)
+                    except ValidationError as exc:
+                        raise CommandError('Una referencia visual no es una URL HTTPS válida.') from exc
     with transaction.atomic():
         plan = TrainingPlan.objects.create(
             member=cliente, trainer=cliente.trainer_asignado,
@@ -30,6 +49,7 @@ def crear_rutina_personal(cliente, texto):
             days_per_week=4, status='draft', is_active=False, modo_ejecucion='weekly',
             notes='Transcripción privada pendiente de revisión de demostraciones. Jueves: descanso.',
         )
+        indice_referencia = 0
         for orden_dia, (nombre, dia, filas, descanso) in enumerate((
             ('Lunes', 'mon', secciones[0], 120), ('Martes', 'tue', secciones[1], 180),
             ('Miércoles', 'wed', secciones[2], 120), ('Viernes', 'fri', secciones[0], 120),
@@ -37,6 +57,8 @@ def crear_rutina_personal(cliente, texto):
             jornada = WorkoutDay.objects.create(plan=plan, name=nombre, day_label='ABCD'[orden_dia], day_of_week=dia, order=orden_dia)
             for indice, fila in enumerate(filas):
                 _, nombre_ejercicio, series, repeticiones, carga = fila
+                referencia = referencias[indice_referencia] if referencias is not None else {}
+                indice_referencia += 1
                 tiempo = 'segundos' in repeticiones
                 peso = re.search(r'(\d+(?:[.,]\d+)?)\s*(lb|kg)', carga, re.I)
                 valor_peso = float(peso.group(1).replace(',', '.')) if peso else None
@@ -49,6 +71,8 @@ def crear_rutina_personal(cliente, texto):
                     duracion_trabajo_segundos=int(re.search(r'\d+', repeticiones).group()) if tiempo else None,
                     weight_suggestion_kg=valor_peso,
                     weight_suggestion_unit=peso.group(2).lower() if peso else 'kg',
+                    imagen_referencia_url=referencia.get('imagen_referencia_url') or '',
+                    video_url=referencia.get('video_url') or '',
                     rest_seconds=descanso, technique_notes='Carga indicada: ' + carga, order=indice,
                 )
                 ejercicio.full_clean()
