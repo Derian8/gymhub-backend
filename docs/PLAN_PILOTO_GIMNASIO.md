@@ -2,6 +2,18 @@
 
 Documento de trabajo. Las cantidades y metas son propuestas para validar con el gimnasio, no capacidades certificadas ni funciones ya implementadas.
 
+## Estado vigente — 14 de diciembre de 2026
+
+Esta sección prevalece sobre los estados históricos que aparecen más abajo:
+
+- El backend y el frontend se publicaron en la dirección actual de Pulso; la comprobación de conexión indicó que frontend, backend, base, caché y rewrites responden. La cuenta de administración inició sesión y exige cambiar la contraseña temporal antes de usar el panel.
+- Se desactivaron de forma reversible las 99 cuentas sintéticas del simulacro anterior; sus planes, pagos y asistencias se conservaron. La cuenta técnica anterior no se modificó.
+- Se crearon en producción tres entrenadores y diez clientes ficticios, con nueve cobros identificados como muestra. Los entrenadores tienen claves temporales privadas y requieren cambiarlas; se comprobó el inicio de sesión de uno de ellos. No se registraron pagos reales.
+- Cuatro clientes ficticios con membresía vigente tienen publicada la plantilla `Gimnasio · Empuje, tirón y piernas`: 17 ejercicios por plan. Se verificaron cuatro planes y 68 ejercicios, sin crear asistencias ni modificar los nueve cobros. Las 17 referencias respondieron a una comprobación HTTP, que no sustituye una revisión visual de su contenido.
+- La cuenta personal y rutina de Derian aún no están en producción. El primer período de su membresía requiere confirmación; la rutina preparada queda en borrador hasta revisar los medios. No se debe registrar un pago ni asumir una fecha.
+- Las protecciones para separar importes ficticios y evitar notificaciones automáticas de los perfiles identificados están publicadas. Quedan pendientes la verificación funcional de los paneles después del cambio de contraseña, la recuperación de archivos multimedia, el ensayo de capacidad y la revisión de cualquier dato ficticio no identificado.
+- La última suite completa disponible terminó con 516 pruebas aprobadas y una fallida de rendimiento del reinicio antiguo. Las herramientas agregadas posteriormente se verificaron con pruebas dirigidas y ensayos aislados; no forman parte de ese conteo.
+
 ## Orden de ejecución del piloto
 
 1. **Estabilizar y validar:** ejecutar la suite completa, investigar cada fallo y comprobar por separado pagos, acceso, asistencia, rutinas y permisos. Las pruebas específicas aprobadas no sustituyen la suite general.
@@ -11,7 +23,7 @@ Documento de trabajo. Las cantidades y metas son propuestas para validar con el 
 5. **Ensayar la operación:** comprobar pago, asistencia, acceso y avance de rutina; hacer pruebas de duplicación de pagos y entradas, pérdida de conexión y restauración. Medir capacidad con hasta 20 clientes virtuales y tres personas de recepción en un entorno aislado.
 6. **Puesta en marcha gradual:** acordar responsables, fecha y alcance con el gimnasio. Propuesta inicial de 10 voluntarios durante la primera semana, con crecimiento sujeto a resultados y aprobación del gimnasio. No se ha certificado una capacidad ni se ha iniciado el piloto real.
 
-Estado: las cuentas y el cobro inicial, la rutina personal en borrador y los casos ficticios se prepararon solo en la base local aislada. La validación integral y la publicación siguen pendientes.
+Estado previo: inicialmente las cuentas y el cobro personal, la rutina en borrador y los casos ficticios se prepararon solo en la base local aislada. La situación actual de la muestra se detalla en la sección de estado vigente.
 
 El 10 de diciembre se levantó una copia de desarrollo en `http://localhost:13000`, enlazada exclusivamente a la base local aislada y publicada solo en la interfaz de bucle local. Se verificaron el proxy y el inicio de sesión del administrador y de un entrenador ficticio; ambos exigen cambiar la contraseña. Esta copia depende de contenedores temporales y no es la versión pública ni un ensayo de capacidad. Las credenciales se guardan en el directorio privado del backend, no en esta documentación.
 
