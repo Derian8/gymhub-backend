@@ -1,4 +1,5 @@
 import { fireEvent } from '@testing-library/react'
+import { useLocation } from 'react-router-dom'
 import { renderWithProviders } from '@/test/utils'
 import { BillingPage } from './BillingPage'
 
@@ -19,6 +20,11 @@ let membersMock: Array<Record<string, unknown>> = []
 let membersQueryParams: Array<Record<string, unknown> | undefined> = []
 let tieneCobroPendiente = false
 let pagoConfirmado: Record<string, unknown> | undefined
+
+function RutaActual() {
+  const ubicacion = useLocation()
+  return <output aria-label="Ruta actual">{ubicacion.pathname}{ubicacion.search} {ubicacion.state?.mensaje}</output>
+}
 
 vi.mock('../hooks/useBilling', () => ({
   usePaymentRecordsQuery: (params?: Record<string, string>) => ({
@@ -346,6 +352,24 @@ describe('BillingPage', () => {
         notes: 'Transferencia verificada',
       },
     }, expect.any(Object))
+  })
+
+  it('redirige al escáner después de confirmar un pago que habilita la membresía', () => {
+    tieneCobroPendiente = true
+    markPaymentAsPaidMock.mockImplementation((_datos, opciones) => opciones.onSuccess({ membresia_confirmada: { can_check_in: true } }))
+    const { getByTestId, getByLabelText } = renderWithProviders(<><BillingPage /><RutaActual /></>, { route: '/billing?member=15' })
+    fireEvent.click(getByTestId('mark-paid-2'))
+    expect(getByLabelText('Ruta actual')).toHaveTextContent('/attendance')
+    expect(getByLabelText('Ruta actual')).toHaveTextContent('Escaneá el QR para registrar la asistencia')
+  })
+
+  it('no redirige al escáner cuando solo se salda deuda anterior', () => {
+    tieneCobroPendiente = true
+    markPaymentAsPaidMock.mockImplementation((_datos, opciones) => opciones.onSuccess({ membresia_confirmada: { can_check_in: true } }))
+    const { getByLabelText, getByRole } = renderWithProviders(<><BillingPage /><RutaActual /></>, { route: '/billing?member=15&payment=3' })
+    fireEvent.change(getByLabelText('Aplicar pago'), { target: { value: 'deuda' } })
+    fireEvent.click(getByRole('button', { name: 'Confirmar pago de deuda' }))
+    expect(getByLabelText('Ruta actual')).toHaveTextContent('/billing?member=15')
   })
 
   it('permite saldar deuda sin prometer activación y envía la decisión', () => {

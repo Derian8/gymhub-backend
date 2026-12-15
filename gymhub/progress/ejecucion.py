@@ -35,7 +35,7 @@ def entrada_activa(cliente):
 
 
 def validar_acceso_entrenamiento(cliente):
-    """Exige membresía vigente y habilitación del día por asistencia o pago."""
+    """Exige membresía vigente y una asistencia abierta del día."""
     entrada = entrada_activa(cliente)
     assert_workout_access(cliente, entrada, exigir_registro_diario=True)
     return entrada

@@ -1,5 +1,5 @@
 import { obtenerEstadoMembresia } from '@/shared/lib/estadoMembresia'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { BASE_URL } from '@/shared/api/client'
 import { EstadoCorreos } from '../components/EstadoCorreos'
 import { EnviarComprobante } from '../components/EnviarComprobante'
@@ -109,6 +109,7 @@ function PortfolioSortHeading({ title, field, sortedField, direction, onSort, cl
 }
 
 export function BillingPage() {
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const memberId = searchParams.get('member')
   const filtros = memberId ? { member: memberId } : undefined
@@ -324,7 +325,19 @@ export function BillingPage() {
         draft={paymentDraft}
         onDraftChange={setPaymentDraft}
         onSelectPayment={(id) => { const next = new URLSearchParams(searchParams); next.set('payment', String(id)); setSearchParams(next, { replace: true }); setPaymentDraft({ payment_reference: '', notes: '', method: 'cash' }) }}
-        onMarkPaid={() => { if (!selectedPayment) return; markPaymentAsPaid.mutate({ id: selectedPayment.id, payload: paymentDraft }, { onSuccess: () => { setPaymentDraft({ payment_reference: '', notes: '', method: 'cash' }); const next = new URLSearchParams(searchParams); next.delete('payment'); setSearchParams(next, { replace: true }) } }) }}
+        onMarkPaid={() => {
+          if (!selectedPayment) return
+          markPaymentAsPaid.mutate({ id: selectedPayment.id, payload: paymentDraft }, { onSuccess: (pago) => {
+            setPaymentDraft({ payment_reference: '', notes: '', method: 'cash' })
+            if (paymentDraft.aplicacion !== 'deuda' && pago.membresia_confirmada?.can_check_in) {
+              navigate('/attendance', { state: { mensaje: 'Pago confirmado. Escaneá el QR para registrar la asistencia.' } })
+              return
+            }
+            const next = new URLSearchParams(searchParams)
+            next.delete('payment')
+            setSearchParams(next, { replace: true })
+          } })
+        }}
         isSubmitting={markPaymentAsPaid.isPending}
         onAnular={(motivo) => { if (selectedPayment) anularCobro.mutate({ id: selectedPayment.id, motivo }) }}
         isAnulando={anularCobro.isPending}
@@ -333,7 +346,7 @@ export function BillingPage() {
       {memberId && markPaymentAsPaid.data?.member_id === memberIdNumber && markPaymentAsPaid.data?.membresia_confirmada?.can_check_in && (
         <div role="status" className="card flex items-center gap-3 border-emerald-500/30 p-4">
           <CheckCircle2 size={22} className="shrink-0 text-emerald-500" />
-          <div><p className="font-semibold text-neutral-900 dark:text-white">Pago confirmado · Membresía activa</p><p className="text-sm text-neutral-500">Acceso habilitado{markPaymentAsPaid.data.membresia_confirmada.end_date ? ` hasta el ${formatDate(markPaymentAsPaid.data.membresia_confirmada.end_date)}` : ''}. El recibo está disponible en el historial.</p></div>
+          <div><p className="font-semibold text-neutral-900 dark:text-white">Pago confirmado · Membresía activa</p><p className="text-sm text-neutral-500">Membresía vigente{markPaymentAsPaid.data.membresia_confirmada.end_date ? ` hasta el ${formatDate(markPaymentAsPaid.data.membresia_confirmada.end_date)}` : ''}. Para entrenar, registrá la asistencia escaneando el QR. El recibo está disponible en el historial.</p></div>
         </div>
       )}
 

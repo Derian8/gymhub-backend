@@ -14,7 +14,7 @@ from plans.models import CatalogoEjercicio
 
 
 @pytest.mark.django_db
-def test_pago_asignacion_rutina_y_acceso_del_cliente_sin_nuevo_qr(
+def test_pago_requiere_nuevo_escaneo_antes_de_entrenar(
     admin_client, member_client, member_profile, membership_plan,
 ):
     entrenador = get_user_model().objects.create_user(
@@ -36,9 +36,16 @@ def test_pago_asignacion_rutina_y_acceso_del_cliente_sin_nuevo_qr(
     )
     _, cobro = initialize_subscription(membresia)
     assert member_client.get('/api/entrenamiento-cliente/').data['acceso_habilitado'] is False
+    qr = member_client.get('/api/attendance/qr-token/').data['token']
+    assert instructor.post('/api/attendance/check-in/', {'qr_token': qr}, format='json').status_code == 403
     resultado = instructor.post(f'/api/payment-records/{cobro.id}/mark-paid/', {'method': 'cash'}, format='json')
     assert resultado.status_code == 200, resultado.data
     assert not Attendance.objects.filter(member=member_profile).exists()
+    acceso = member_client.get('/api/entrenamiento-cliente/').data
+    assert acceso['acceso_habilitado'] is False
+    assert acceso['motivo'] == 'asistencia_requerida'
+    entrada = instructor.post('/api/attendance/check-in/', {'qr_token': qr}, format='json')
+    assert entrada.status_code == 201, entrada.data
     assert member_client.get('/api/entrenamiento-cliente/').data['acceso_habilitado'] is True
 
     plan = instructor.post('/api/plans/', {
@@ -66,7 +73,7 @@ def test_pago_asignacion_rutina_y_acceso_del_cliente_sin_nuevo_qr(
     assert publicado.status_code == 200, publicado.data
     inicio = member_client.post('/api/entrenamiento-cliente/', {'workout_day_id': dia.data['id']}, format='json')
     assert inicio.status_code == 201, inicio.data
-    assert inicio.data['attendance'] is None
+    assert inicio.data['attendance'] == entrada.data['id']
     sesion = inicio.data
     continuar = member_client.post(f"/api/entrenamiento-cliente/{sesion['id']}/accion/", {
         'accion': 'comenzar', 'revision': sesion['progreso_guiado']['revision'],
@@ -76,4 +83,4 @@ def test_pago_asignacion_rutina_y_acceso_del_cliente_sin_nuevo_qr(
     assert continuar.data['progreso_guiado']['fase'] == 'preparacion'
     recuperada = member_client.get('/api/entrenamiento-cliente/')
     assert recuperada.data['sesion']['id'] == sesion['id']
-    assert not Attendance.objects.filter(member=member_profile).exists()
+    assert Attendance.objects.filter(member=member_profile).count() == 1

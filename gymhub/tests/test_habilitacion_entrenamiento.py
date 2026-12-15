@@ -1,6 +1,4 @@
 from datetime import timedelta
-from unittest.mock import patch
-
 import pytest
 from django.utils import timezone
 from freezegun import freeze_time
@@ -63,19 +61,21 @@ def test_pendiente_bloquea_incluso_con_asistencia(membresia, member_client, memb
     assert iniciar(member_client, training_plan).status_code == 403
 
 
-def test_pago_que_regulariza_habilita_sin_otra_asistencia(membresia, member_client, member_profile, training_plan):
+def test_pago_no_habilita_hasta_registrar_asistencia(membresia, member_client, member_profile, training_plan):
     cobro = vencer(membresia)
     assert iniciar(member_client, training_plan).status_code == 403
     mark_payment_paid(cobro, enviar_comprobante=False)
-    assert PermisoEntrenamientoPago.objects.filter(cliente=member_profile, pago=cobro).count() == 1
+    assert not PermisoEntrenamientoPago.objects.filter(cliente=member_profile, pago=cobro).exists()
     assert not Attendance.objects.filter(member=member_profile).exists()
-    assert member_client.get(URL).data['acceso_habilitado'] is True
-    assert member_client.post('/api/member/ver-rutina/').status_code == 200
+    assert member_client.get(URL).data['acceso_habilitado'] is False
+    assert member_client.post('/api/member/ver-rutina/').status_code == 403
+    assert iniciar(member_client, training_plan).status_code == 403
+    asistencia = Attendance.objects.create(member=member_profile)
     respuesta = iniciar(member_client, training_plan)
     assert respuesta.status_code == 201
-    assert respuesta.data['attendance'] is None
+    assert respuesta.data['attendance'] == asistencia.pk
     mark_payment_paid(cobro, enviar_comprobante=False)
-    assert PermisoEntrenamientoPago.objects.filter(pago=cobro).count() == 1
+    assert not PermisoEntrenamientoPago.objects.filter(pago=cobro).exists()
 
 
 def test_pago_deuda_no_habilita(membresia, member_client, training_plan):
@@ -93,21 +93,14 @@ def test_pago_anticipado_no_sustituye_asistencia(membresia, member_client, train
 
 
 @freeze_time('2026-11-26 23:00:00+00:00')
-def test_permiso_pago_solo_dia_actual_costa_rica(membresia, member_profile):
+def test_permiso_historico_no_sustituye_asistencia(membresia, member_profile):
     cobro = vencer(membresia)
     mark_payment_paid(cobro, enviar_comprobante=False)
-    assert estado_acceso_entrenamiento(member_profile)['habilitado'] is True
+    PermisoEntrenamientoPago.objects.create(cliente=member_profile, pago=cobro)
+    assert estado_acceso_entrenamiento(member_profile)['habilitado'] is False
+    Attendance.objects.create(member=member_profile, check_out_time=timezone.now())
+    assert estado_acceso_entrenamiento(member_profile)['habilitado'] is False
     with freeze_time('2026-11-27 05:59:59+00:00'):
-        assert estado_acceso_entrenamiento(member_profile)['habilitado'] is True
+        assert estado_acceso_entrenamiento(member_profile)['habilitado'] is False
     with freeze_time('2026-11-27 06:00:00+00:00'):
         assert estado_acceso_entrenamiento(member_profile)['habilitado'] is False
-
-
-def test_fallo_revierte_pago_y_permiso_juntos(membresia):
-    cobro = vencer(membresia)
-    with patch('attendance.models.PermisoEntrenamientoPago.objects.get_or_create', side_effect=RuntimeError('prueba')):
-        with pytest.raises(RuntimeError):
-            mark_payment_paid(cobro, enviar_comprobante=False)
-    cobro.refresh_from_db()
-    assert cobro.status == 'pending'
-    assert not PermisoEntrenamientoPago.objects.exists()

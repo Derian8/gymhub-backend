@@ -295,7 +295,6 @@ def mark_payment_paid(record, reference='', notes='', method='cash', recorded_by
     if not isinstance(aplicacion, str) or aplicacion not in {'activar', 'deuda'}:
         raise ValueError('Selecciona cómo aplicar el pago.')
     subscription = record.schedule.subscription
-    acceso_previo = membership_access(record.schedule.member)
     if subscription:
         subscription = MemberSubscription.objects.select_for_update().get(pk=subscription.pk)
         record.schedule.subscription = subscription
@@ -363,16 +362,6 @@ def mark_payment_paid(record, reference='', notes='', method='cash', recorded_by
         ).update(estado='resuelto', administrador=recorded_by)
 
     from .correos import encolar_comprobante
-    if (
-        aplicacion == 'activar' and subscription
-        and not acceso_previo['allowed']
-        and acceso_previo['reason'] in ('payment_overdue', 'payment_required', 'no_membership')
-        and membership_access(schedule.member)['allowed']
-    ):
-        from attendance.models import PermisoEntrenamientoPago
-        PermisoEntrenamientoPago.objects.get_or_create(
-            pago=record, defaults={'cliente': schedule.member, 'fecha': timezone.localdate()},
-        )
     if enviar_comprobante:
         encolar_comprobante(record)
     return record, next_schedule

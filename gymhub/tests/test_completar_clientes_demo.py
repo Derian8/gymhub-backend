@@ -5,6 +5,7 @@ from unittest.mock import patch
 import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.utils import timezone
 
 from billing.models import MemberSubscription, PaymentRecord
 from billing.services import membership_access
@@ -50,9 +51,14 @@ def test_completa_dos_preserva_cuentas_y_es_repetible(cuentas_demo, tmp_path):
         assert membership_access(perfil)['allowed']
         from progress.models import WorkoutSession
         from progress.views import WorkoutSessionViewSet
+        from attendance.models import Attendance
         from rest_framework.test import APIRequestFactory, force_authenticate
 
         dia = plan.workout_days.first()
+        asistencia, _ = Attendance.objects.get_or_create(member=perfil, attendance_date=timezone.localdate())
+        if asistencia.check_out_time is not None:
+            asistencia.check_out_time = None
+            asistencia.save(update_fields=['check_out_time'])
         sesion = WorkoutSession.objects.create(member=perfil, workout_day=dia)
         for indice, ejercicio in enumerate(dia.exercises.all()):
             solicitud = APIRequestFactory().post('/', {

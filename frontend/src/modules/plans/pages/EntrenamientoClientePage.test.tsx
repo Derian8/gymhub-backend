@@ -46,7 +46,7 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 describe('Ejecución del cliente', () => {
-  it('actualiza el acceso bloqueado al autorizarlo sin volver a escanear', async () => {
+  it('actualiza el acceso automáticamente cuando el servidor confirma la asistencia', async () => {
     vi.mocked(entrenamientoApi.entrada)
       .mockResolvedValueOnce({ ...entrada(), acceso_habilitado: false, mensaje: 'Pago pendiente.', plan: null, rutinas: [] })
       .mockResolvedValue(entrada())
@@ -306,14 +306,13 @@ describe('Ejecución del cliente', () => {
     expect(screen.getByText('Incluye descansos y pausas')).toBeInTheDocument()
   })
 
-  it('habilita el inicio cuando no hay asistencia abierta pero el pago está vigente', async () => {
+  it('mantiene bloqueado el inicio si la respuesta antigua no incluye asistencia abierta', async () => {
     vi.mocked(entrenamientoApi.entrada).mockResolvedValue({ ...entrada(), asistencia_activa: false })
     montar()
-    expect(await screen.findByText('Tu acceso está habilitado. La asistencia se registra por separado en recepción.')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /Seguir mi plan/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Iniciar rutina' }))
-    await screen.findByRole('button', { name: 'Comenzar ejercicio' })
-    expect(entrenamientoApi.iniciar).toHaveBeenCalledWith({ workout_day_id: 4 })
+    expect(await screen.findByText('Ejercicios bloqueados')).toBeInTheDocument()
+    expect(screen.getByText(/Escaneá tu QR en recepción/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Seguir mi plan/ })).not.toBeInTheDocument()
+    expect(entrenamientoApi.iniciar).not.toHaveBeenCalled()
   })
 
   it('permite elegir rutina libre sin plan y muestra la demostración antes de comenzar', async () => {

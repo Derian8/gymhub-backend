@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Activity, CheckSquare, Clock3, NotebookPen } from 'lucide-react'
 
 import { useCheckInMutation, useCheckOutMutation, useAttendanceQuery } from '../hooks/useAttendance'
@@ -19,6 +19,7 @@ export function CheckInPage() {
 
 function AdminQrAttendancePage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { mutateAsync: checkIn, isPending } = useCheckInMutation()
 
   return (
@@ -29,6 +30,7 @@ function AdminQrAttendancePage() {
         backTo="/dashboard/admin"
         backLabel="Volver a Inicio"
       />
+      {location.state?.mensaje && <p role="status" className="mb-4 rounded-xl bg-primary/10 p-4 text-sm font-semibold">{location.state.mensaje}</p>}
       <AdminQrScanner
         isSubmitting={isPending}
         onSubmit={async (qrToken) => {

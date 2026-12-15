@@ -158,20 +158,21 @@ def test_recorrido_qr_pago_asistencia_rutina_y_correo_repetible(
             'method': 'cash',
         }, format='json').status_code == 400
 
+        assert principal.post('/api/member/ver-rutina/').status_code == 403
+        entrada = admin_client.post('/api/attendance/check-in/', {'qr_token': token}, format='json')
+        assert entrada.status_code == 201, entrada.data
         rutina = principal.post('/api/member/ver-rutina/')
         assert rutina.status_code == 200, rutina.data
-        assert rutina.data['attendance'] is None
+        assert rutina.data['attendance']['id'] == entrada.data['id']
         assert rutina.data['access_enabled'] is True
         plan = simulacro.memberprofile.plans.get(status='active')
         inicio = principal.post('/api/entrenamiento-cliente/', {
             'workout_day_id': plan.workout_days.first().pk,
         }, format='json')
         assert inicio.status_code == 201, inicio.data
-        assert inicio.data['attendance'] is None
-        assert not simulacro.memberprofile.attendances.filter(attendance_date=timezone.localdate()).exists()
+        assert inicio.data['attendance'] == entrada.data['id']
+        assert simulacro.memberprofile.attendances.filter(attendance_date=timezone.localdate()).count() == 1
         assert simulacro.memberprofile.workout_sessions.filter(is_completed=False).count() == 1
-        entrada = admin_client.post('/api/attendance/check-in/', {'qr_token': token}, format='json')
-        assert entrada.status_code == 201, entrada.data
         repetida = admin_client.post('/api/attendance/check-in/', {'qr_token': token}, format='json')
         assert repetida.status_code == 200
         assert repetida.data['entrada_ya_registrada']

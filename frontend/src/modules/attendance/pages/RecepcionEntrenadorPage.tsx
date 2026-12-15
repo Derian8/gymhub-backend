@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import apiClient from '@/shared/api/client'
@@ -13,6 +13,8 @@ type ClienteRecepcion = { id: number; nombre: string; correo: string; esta_activ
 export function RecepcionEntrenadorPage() {
   const [busqueda, setBusqueda] = useState('')
   const [mostrarEscaner, setMostrarEscaner] = useState(false)
+  const [avisoEscaneo, setAvisoEscaneo] = useState('')
+  const escanerRef = useRef<HTMLDivElement>(null)
   const [cliente, setCliente] = useState<ClienteRecepcion | null>(null)
   const [pagina, setPagina] = useState(1)
   const [pago, setPago] = useState<PaymentRecord | null>(null)
@@ -33,7 +35,15 @@ export function RecepcionEntrenadorPage() {
   const actualizar = () => { queryClient.invalidateQueries({ queryKey: ['recepcion-cobros', cliente?.id] }); queryClient.invalidateQueries({ queryKey: ['recepcion-clientes'] }); setPago(null); setMotivo(''); setReferencia('') }
   const registrar = useMutation({
     mutationFn: () => billingApi.markPaymentAsPaid(pago!.id, { method: metodo, payment_reference: referencia.trim(), notes: '', aplicacion }),
-    onSuccess: () => { actualizar(); toast.success('Pago registrado') },
+    onSuccess: (resultado) => {
+      actualizar()
+      if (aplicacion === 'activar' && resultado.membresia_confirmada?.can_check_in) {
+        setAvisoEscaneo('Pago confirmado. Escaneá el QR para registrar la asistencia.')
+        setMostrarEscaner(true)
+        window.requestAnimationFrame(() => escanerRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }))
+      } else setAvisoEscaneo('')
+      toast.success('Pago registrado')
+    },
     onError: (error) => toast.error(extractApiError(error)),
   })
   const solicitar = useMutation({
@@ -44,16 +54,20 @@ export function RecepcionEntrenadorPage() {
   return <div className="space-y-6" data-testid="recepcion-entrenador">
     <header><p className="label-base">Recepción</p><h1 className="font-heading text-2xl font-bold">Clientes y cobros</h1><p className="text-sm text-neutral-500">Busca un cliente para revisar sus cobros.</p></header>
     <button type="button" className="btn-secondary" onClick={() => setMostrarEscaner(!mostrarEscaner)}>{mostrarEscaner ? 'Cerrar escáner' : 'Escanear QR de entrada'}</button>
+    <div ref={escanerRef}>
+    {avisoEscaneo && <p role="status" className="mb-3 rounded-xl bg-primary/10 p-4 text-sm font-semibold">{avisoEscaneo}</p>}
     {mostrarEscaner && <AdminQrScanner isSubmitting={entrada.isPending} onSubmit={async (token) => {
       try {
         const resultado = await entrada.mutateAsync({ qr_token: token })
+        setAvisoEscaneo('')
         return resultado.entrada_ya_registrada ? 'Entrada ya registrada hoy.' : undefined
       } catch (error) {
         const data = (error as { response?: { data?: { blocked?: boolean; member_name?: string } } }).response?.data
-        if (data?.blocked && data.member_name) { setBusqueda(data.member_name); setCliente(null); setPago(null) }
+        if (data?.blocked && data.member_name) { setAvisoEscaneo(''); setBusqueda(data.member_name); setCliente(null); setPago(null) }
         throw error
       }
     }} />}
+    </div>
     <section className="card space-y-3 p-5">
       <label className="block">Buscar cliente<input className="input mt-1" value={busqueda} onChange={(event) => { setBusqueda(event.target.value); setCliente(null); setPago(null) }} placeholder="Nombre o correo" /></label>
       {buscar.isError && <p role="alert">No se pudo buscar. Inténtalo de nuevo.</p>}

@@ -1,9 +1,9 @@
-"""Una membresía vigente necesita entrada de hoy o pago que regularizó el acceso hoy."""
+"""Una membresía vigente necesita una entrada de hoy sin salida."""
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
-from billing.services import current_member_membership, membership_access
-from .models import Attendance, PermisoEntrenamientoPago
+from billing.services import membership_access
+from .models import Attendance
 
 
 def estado_acceso_entrenamiento(cliente):
@@ -18,15 +18,9 @@ def estado_acceso_entrenamiento(cliente):
         member=cliente, attendance_date=hoy, check_out_time__isnull=True,
     ).exists():
         return {'habilitado': True, 'motivo': 'asistencia', 'mensaje': ''}
-    suscripcion = current_member_membership(cliente)
-    if suscripcion and PermisoEntrenamientoPago.objects.filter(
-        cliente=cliente, fecha=hoy, pago__status='paid',
-        pago__schedule__subscription=suscripcion,
-    ).exists():
-        return {'habilitado': True, 'motivo': 'pago', 'mensaje': ''}
     return {
         'habilitado': False, 'motivo': 'asistencia_requerida',
-        'mensaje': 'Registrá tu asistencia en recepción para habilitar los ejercicios.',
+        'mensaje': 'Escaneá tu QR en recepción para registrar la asistencia y habilitar los ejercicios.',
     }
 
 

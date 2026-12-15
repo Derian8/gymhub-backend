@@ -260,7 +260,7 @@ export function EntrenamientoClientePage() {
     refetchOnWindowFocus: true, staleTime: 0,
     refetchInterval: (consulta) => {
       const problema = consulta.state.error as { response?: { status?: number } } | null
-      return consulta.state.data?.acceso_habilitado === false || problema?.response?.status === 403 ? 5000 : false
+      return consulta.state.data?.acceso_habilitado === false || consulta.state.data?.asistencia_activa === false || problema?.response?.status === 403 ? 5000 : false
     } })
   const [sesion, establecerSesion] = useState<WorkoutSession | null>(null)
   const sesionRef = useRef<WorkoutSession | null>(null)
@@ -413,10 +413,9 @@ export function EntrenamientoClientePage() {
   if (consulta.isLoading) return <p role="status" className="p-6">Cargando tu entrenamiento…</p>
   if (consulta.isError) return <section className="card p-6"><p role="alert">{extractApiError(consulta.error)}</p><button className="btn-primary mt-4" onClick={() => void consulta.refetch()}>Revisar acceso</button></section>
   if (!consulta.data) return <section className="card p-6"><p role="alert">No pudimos cargar tus entrenamientos.</p><button className="btn-primary mt-4" onClick={() => void consulta.refetch()}>Reintentar</button></section>
-  if (!consulta.data.acceso_habilitado) return <section className="card p-6"><h1 className="text-2xl font-bold">Ejercicios bloqueados</h1><p role="status" className="mt-3">{consulta.data.mensaje}</p><button className="btn-primary mt-4" onClick={() => void consulta.refetch()}>Revisar acceso</button></section>
+  if (!consulta.data.acceso_habilitado || !consulta.data.asistencia_activa) return <section className="card p-6"><h1 className="text-2xl font-bold">Ejercicios bloqueados</h1><p role="status" className="mt-3">{consulta.data.acceso_habilitado ? 'Escaneá tu QR en recepción para registrar la asistencia y habilitar los ejercicios.' : consulta.data.mensaje}</p><button className="btn-primary mt-4" onClick={() => void consulta.refetch()}>Revisar acceso</button></section>
   if (!sesion) return <div className="page-enter mx-auto max-w-4xl space-y-5">
     <h1 className="font-heading text-3xl font-black">Mi entrenamiento</h1>
-    {!consulta.data?.asistencia_activa && <p className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm">Tu acceso está habilitado. La asistencia se registra por separado en recepción.</p>}
     {mensajeError}
     {consulta.data.sesion ? <section className="card space-y-4 p-6"><h2 className="text-xl font-bold">Tienes un entrenamiento iniciado</h2><p>{consulta.data.sesion.workout_day_name}</p><button className="btn-primary min-h-14 w-full" disabled={guardando} onClick={() => void iniciar()}>{guardando ? 'Recuperando…' : 'Continuar entrenamiento'}</button></section> : <>
       <div className="grid gap-4 sm:grid-cols-2">
