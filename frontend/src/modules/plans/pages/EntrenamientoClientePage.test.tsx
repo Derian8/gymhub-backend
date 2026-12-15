@@ -46,6 +46,17 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 describe('Ejecución del cliente', () => {
+  it('actualiza el acceso bloqueado al autorizarlo sin volver a escanear', async () => {
+    vi.mocked(entrenamientoApi.entrada)
+      .mockResolvedValueOnce({ ...entrada(), acceso_habilitado: false, mensaje: 'Pago pendiente.', plan: null, rutinas: [] })
+      .mockResolvedValue(entrada())
+    montar()
+    expect(await screen.findByText('Ejercicios bloqueados')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Seguir mi plan/ }, { timeout: 8000 })).toBeInTheDocument()
+    expect(entrenamientoApi.entrada).toHaveBeenCalledTimes(2)
+    expect(entrenamientoApi.iniciar).not.toHaveBeenCalled()
+  }, 10000)
+
   it('muestra la atribución de la ilustración de RepDB', async () => {
     const inicial = sesion()
     inicial.detalle_iniciado = { prescripcion: [{ ...ejercicio, imagen_visual_url: 'https://exercise-dataset.com/images/flat/chest-press-machine-peak.webp' }] }

@@ -23,6 +23,7 @@ Esta sección prevalece sobre los estados históricos que aparecen más abajo:
 - Una prueba aislada con 300 clientes ficticios comprobó que el listado administrativo conserva como máximo tres consultas al solicitar páginas de 5, 20 y 100 clientes. No mide tiempos reales, concurrencia, capacidad de infraestructura ni equivale a una prueba de carga.
 - Derian confirmó que usa la máquina ABS FIT PRO de rodillas. El fabricante enlaza un video de su producto: abierto directamente el reproductor devolvió error 153; al enviar el referente de Pulso se identificó el video correcto, pero no se confirmó su reproducción. El video no se ha asociado al borrador. La prueba aislada del comando preparado pasó y el cambio se ensayó en una copia restaurada; todavía falta validar la reproducción antes de aplicarlo.
 - El flujo de pago vigente permite iniciar la rutina el día de un pago que regularizó el acceso aunque no exista una asistencia. Esto está cubierto por una prueba, pero requiere confirmar con Derian cómo conciliarlo con la regla de registrar la entrada sin exigir un segundo escaneo; no se ha cambiado el comportamiento.
+- Una prueba de interfaz verificó que, mientras la pantalla de entrenamiento está abierta y bloqueada, al cambiar la respuesta del servidor a autorizada se muestra el acceso automáticamente en el siguiente sondeo de cinco segundos, sin escanear ni iniciar una sesión. La prueba usa respuestas simuladas y no reemplaza el ensayo integral en producción.
 
 ## Orden de ejecución del piloto
 
