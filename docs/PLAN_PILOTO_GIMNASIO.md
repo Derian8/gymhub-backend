@@ -20,6 +20,7 @@ Esta sección prevalece sobre los estados históricos que aparecen más abajo:
 - Se añadió una ilustración genérica de press inclinado en máquina a las dos entradas correspondientes. El recurso publicado respondió HTTP 200 y la operación se ensayó en una copia restaurada; la prescripción y el cobro no cambiaron. Las 256 pruebas de frontend pasaron mediante ejecución directa de Vitest; el comando npm habitual encontró un problema de permisos local.
 - El análisis estático del frontend detectó tres errores y trece advertencias; se corrigieron las dependencias de efectos, referencias no utilizadas y la ubicación de una función compartida. Tras los cambios pasaron ESLint, la comprobación TypeScript y las 256 pruebas de frontend. La compilación remota y el deploy finalizaron; la comprobación pública de salud devolvió estado correcto para base y caché.
 - Una lectura en producción confirmó tres entrenadores ficticios, diez clientes ficticios, cuatro planes activos de muestra y nueve cobros ficticios. También identificó cuatro plantillas antiguas con el prefijo `[DEMO]` todavía activas y disponibles para clientes; no se han ocultado ni borrado, pues primero debe verificarse su uso y el alcance deseado.
+- Una prueba aislada con 300 clientes ficticios comprobó que el listado administrativo conserva como máximo tres consultas al solicitar páginas de 5, 20 y 100 clientes. No mide tiempos reales, concurrencia, capacidad de infraestructura ni equivale a una prueba de carga.
 
 ## Orden de ejecución del piloto
 
