@@ -631,6 +631,7 @@ class PaymentRecordViewSet(viewsets.ReadOnlyModelViewSet):
         return Response({
             **PaymentRecordSerializer(record).data,
             'membresia_confirmada': membership_summary(record.schedule.member),
+            'asistencia_automatica': getattr(record, 'asistencia_automatica', None),
             'comprobante_correo': self._estado_comprobante(record),
         })
 

@@ -15,7 +15,7 @@ from rest_framework.settings import api_settings
 from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
-from .models import Attendance, CredencialAccesoQr, TokenAccesoQr
+from .models import Attendance, CredencialAccesoQr, IngresoPendienteQr, TokenAccesoQr
 from .serializers import AttendanceSerializer, CheckInSerializer
 from users.models import AuditLog
 from users.models import MemberProfile
@@ -200,7 +200,7 @@ class CheckInView(APIView):
         if not member_id:
             return Response({'error': 'Se requiere member_id para registrar la entrada.'}, status=status.HTTP_400_BAD_REQUEST)
         try:
-            member = MemberProfile.objects.get(id=member_id)
+            member = MemberProfile.objects.select_for_update().get(id=member_id)
         except MemberProfile.DoesNotExist:
             return Response({'error': 'Cliente no encontrado.'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -215,9 +215,19 @@ class CheckInView(APIView):
                 mensaje = f'{nombre_cliente} está inactivo. Revisá su membresía.'
             else:
                 mensaje = f'{nombre_cliente} no tiene una membresía habilitada.'
-            if qr_token and access['reason'] != 'member_inactive':
-                create_qr_membership_block_alert(member, request.user, access)
-                if registro_qr:
+            if qr_token:
+                if access['reason'] != 'member_inactive':
+                    create_qr_membership_block_alert(member, request.user, access)
+                if member.is_active and access['reason'] in (
+                    'payment_overdue', 'payment_required', 'no_membership', 'member_inactive',
+                ):
+                    IngresoPendienteQr.objects.update_or_create(
+                        cliente=member,
+                        defaults={'escaneado_por': request.user, 'escaneado_en': timezone.now()},
+                    )
+                else:
+                    IngresoPendienteQr.objects.filter(cliente=member).delete()
+                if registro_qr and access['reason'] != 'member_inactive':
                     consumir_token_qr(registro_qr)
             return Response(
                 {
@@ -235,6 +245,9 @@ class CheckInView(APIView):
                 {'error': 'Indica el motivo de la excepción comercial.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+
+        if qr_token:
+            IngresoPendienteQr.objects.filter(cliente=member).delete()
 
         today = timezone.localdate()
         existing = Attendance.objects.filter(

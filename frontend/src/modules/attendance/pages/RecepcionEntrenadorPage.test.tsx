@@ -63,6 +63,19 @@ describe('RecepcionEntrenadorPage', () => {
     confirmar.mockRestore()
   })
 
+  it('confirma la asistencia automática sin pedir otro escaneo', async () => {
+    registrar.mockResolvedValue({ membresia_confirmada: { can_check_in: true }, asistencia_automatica: { estado: 'registrada', asistencia_id: 42 } })
+    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const { getByLabelText, findByRole, findByText, queryByRole } = renderWithProviders(<RecepcionEntrenadorPage />)
+    fireEvent.change(getByLabelText('Buscar cliente'), { target: { value: 'Cliente' } })
+    fireEvent.click(await findByRole('button', { name: 'Cliente Prueba' }))
+    fireEvent.click(await findByRole('button', { name: /#15/ }))
+    fireEvent.click(await findByRole('button', { name: 'Confirmar pago' }))
+    expect(await findByText('Pago confirmado. La asistencia está registrada y los ejercicios están habilitados.')).toBeInTheDocument()
+    expect(queryByRole('button', { name: 'Leer QR de prueba' })).not.toBeInTheDocument()
+    confirmar.mockRestore()
+  })
+
   it('no abre el escáner cuando el pago no habilita la membresía', async () => {
     registrar.mockResolvedValue({ membresia_confirmada: { can_check_in: false } })
     const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true)

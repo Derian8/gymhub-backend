@@ -1070,6 +1070,7 @@ export interface PaymentRecord {
   comprobante_correo?: { estado: string; destinatario: string }
   vigencia_pago?: { inicio: string; fin: string; reinicia: boolean } | null
   membresia_confirmada?: { can_check_in: boolean; end_date: string | null; estado_cliente: string }
+  asistencia_automatica?: { estado: 'registrada' | 'existente' | 'salida_registrada' | 'ingreso_vencido' | 'sin_ingreso_pendiente'; asistencia_id: number | null } | null
   id: number
   schedule: number
   subscription_id?: number | null

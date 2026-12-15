@@ -110,8 +110,10 @@ function PortfolioSortHeading({ title, field, sortedField, direction, onSort, cl
 
 export function BillingPage() {
   const navigate = useNavigate()
+  const [avisoAsistencia, setAvisoAsistencia] = useState('')
   const [searchParams, setSearchParams] = useSearchParams()
   const memberId = searchParams.get('member')
+  useEffect(() => { setAvisoAsistencia('') }, [memberId])
   const filtros = memberId ? { member: memberId } : undefined
   const memberIdNumber = memberId ? Number(memberId) : undefined
   const [portfolioSearch, setPortfolioSearch] = useState(() => searchParams.get('search') || '')
@@ -324,15 +326,20 @@ export function BillingPage() {
         isLoading={isLoadingOutstanding}
         draft={paymentDraft}
         onDraftChange={setPaymentDraft}
-        onSelectPayment={(id) => { const next = new URLSearchParams(searchParams); next.set('payment', String(id)); setSearchParams(next, { replace: true }); setPaymentDraft({ payment_reference: '', notes: '', method: 'cash' }) }}
+        onSelectPayment={(id) => { setAvisoAsistencia(''); const next = new URLSearchParams(searchParams); next.set('payment', String(id)); setSearchParams(next, { replace: true }); setPaymentDraft({ payment_reference: '', notes: '', method: 'cash' }) }}
         onMarkPaid={() => {
           if (!selectedPayment) return
           markPaymentAsPaid.mutate({ id: selectedPayment.id, payload: paymentDraft }, { onSuccess: (pago) => {
             setPaymentDraft({ payment_reference: '', notes: '', method: 'cash' })
-            if (paymentDraft.aplicacion !== 'deuda' && pago.membresia_confirmada?.can_check_in) {
+            const estadoAsistencia = pago.asistencia_automatica?.estado
+            if (estadoAsistencia === 'registrada' || estadoAsistencia === 'existente') {
+              setAvisoAsistencia('Pago confirmado. La asistencia está registrada y los ejercicios están habilitados.')
+            } else if (estadoAsistencia === 'salida_registrada') {
+              setAvisoAsistencia('Pago confirmado. El cliente ya registró su salida de hoy; revisá su asistencia en recepción.')
+            } else if (paymentDraft.aplicacion !== 'deuda' && pago.membresia_confirmada?.can_check_in) {
               navigate('/attendance', { state: { mensaje: 'Pago confirmado. Escaneá el QR para registrar la asistencia.' } })
               return
-            }
+            } else setAvisoAsistencia('')
             const next = new URLSearchParams(searchParams)
             next.delete('payment')
             setSearchParams(next, { replace: true })
@@ -343,7 +350,9 @@ export function BillingPage() {
         isAnulando={anularCobro.isPending}
       />}
 
-      {memberId && markPaymentAsPaid.data?.member_id === memberIdNumber && markPaymentAsPaid.data?.membresia_confirmada?.can_check_in && (
+      {avisoAsistencia && <p role="status" className="card mb-4 border-emerald-500/30 p-4">{avisoAsistencia}</p>}
+
+      {memberId && !avisoAsistencia && markPaymentAsPaid.data?.member_id === memberIdNumber && markPaymentAsPaid.data?.membresia_confirmada?.can_check_in && (
         <div role="status" className="card flex items-center gap-3 border-emerald-500/30 p-4">
           <CheckCircle2 size={22} className="shrink-0 text-emerald-500" />
           <div><p className="font-semibold text-neutral-900 dark:text-white">Pago confirmado · Membresía activa</p><p className="text-sm text-neutral-500">Membresía vigente{markPaymentAsPaid.data.membresia_confirmada.end_date ? ` hasta el ${formatDate(markPaymentAsPaid.data.membresia_confirmada.end_date)}` : ''}. Para entrenar, registrá la asistencia escaneando el QR. El recibo está disponible en el historial.</p></div>

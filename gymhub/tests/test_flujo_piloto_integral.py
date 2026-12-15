@@ -7,14 +7,14 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from attendance.models import Attendance
+from attendance.models import Attendance, IngresoPendienteQr
 from billing.models import MemberSubscription
 from billing.services import initialize_subscription
 from plans.models import CatalogoEjercicio
 
 
 @pytest.mark.django_db
-def test_pago_requiere_nuevo_escaneo_antes_de_entrenar(
+def test_pago_tras_escaneo_registra_asistencia_y_habilita_rutina(
     admin_client, member_client, member_profile, membership_plan,
 ):
     entrenador = get_user_model().objects.create_user(
@@ -38,15 +38,17 @@ def test_pago_requiere_nuevo_escaneo_antes_de_entrenar(
     assert member_client.get('/api/entrenamiento-cliente/').data['acceso_habilitado'] is False
     qr = member_client.get('/api/attendance/qr-token/').data['token']
     assert instructor.post('/api/attendance/check-in/', {'qr_token': qr}, format='json').status_code == 403
+    assert IngresoPendienteQr.objects.filter(cliente=member_profile, escaneado_por=entrenador).count() == 1
     resultado = instructor.post(f'/api/payment-records/{cobro.id}/mark-paid/', {'method': 'cash'}, format='json')
     assert resultado.status_code == 200, resultado.data
-    assert not Attendance.objects.filter(member=member_profile).exists()
+    assert resultado.data['asistencia_automatica']['estado'] == 'registrada'
+    asistencia = Attendance.objects.get(member=member_profile)
+    assert resultado.data['asistencia_automatica']['asistencia_id'] == asistencia.pk
+    assert asistencia.checked_in_by == entrenador
+    assert not IngresoPendienteQr.objects.filter(cliente=member_profile).exists()
     acceso = member_client.get('/api/entrenamiento-cliente/').data
-    assert acceso['acceso_habilitado'] is False
-    assert acceso['motivo'] == 'asistencia_requerida'
-    entrada = instructor.post('/api/attendance/check-in/', {'qr_token': qr}, format='json')
-    assert entrada.status_code == 201, entrada.data
-    assert member_client.get('/api/entrenamiento-cliente/').data['acceso_habilitado'] is True
+    assert acceso['acceso_habilitado'] is True
+    assert acceso['asistencia_activa'] is True
 
     plan = instructor.post('/api/plans/', {
         'member': member_profile.id, 'name': 'Rutina de prueba', 'goal': 'general',
@@ -73,7 +75,7 @@ def test_pago_requiere_nuevo_escaneo_antes_de_entrenar(
     assert publicado.status_code == 200, publicado.data
     inicio = member_client.post('/api/entrenamiento-cliente/', {'workout_day_id': dia.data['id']}, format='json')
     assert inicio.status_code == 201, inicio.data
-    assert inicio.data['attendance'] == entrada.data['id']
+    assert inicio.data['attendance'] == asistencia.pk
     sesion = inicio.data
     continuar = member_client.post(f"/api/entrenamiento-cliente/{sesion['id']}/accion/", {
         'accion': 'comenzar', 'revision': sesion['progreso_guiado']['revision'],

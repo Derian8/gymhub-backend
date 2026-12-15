@@ -31,6 +31,17 @@ class PermisoEntrenamientoPago(models.Model):
         db_table = 'permisos_entrenamiento_pago'
 
 
+class IngresoPendienteQr(models.Model):
+    """Escaneo rechazado por cobro que puede resolverse al pagar en recepción."""
+
+    cliente = models.OneToOneField('users.MemberProfile', on_delete=models.CASCADE)
+    escaneado_por = models.ForeignKey('users.User', null=True, on_delete=models.SET_NULL)
+    escaneado_en = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = 'ingresos_pendientes_qr'
+
+
 class Attendance(models.Model):
     member = models.ForeignKey(
         'users.MemberProfile',

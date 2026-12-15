@@ -37,7 +37,14 @@ export function RecepcionEntrenadorPage() {
     mutationFn: () => billingApi.markPaymentAsPaid(pago!.id, { method: metodo, payment_reference: referencia.trim(), notes: '', aplicacion }),
     onSuccess: (resultado) => {
       actualizar()
-      if (aplicacion === 'activar' && resultado.membresia_confirmada?.can_check_in) {
+      const estadoAsistencia = resultado.asistencia_automatica?.estado
+      if (estadoAsistencia === 'registrada' || estadoAsistencia === 'existente') {
+        setAvisoEscaneo('Pago confirmado. La asistencia está registrada y los ejercicios están habilitados.')
+        setMostrarEscaner(false)
+      } else if (estadoAsistencia === 'salida_registrada') {
+        setAvisoEscaneo('Pago confirmado. El cliente ya registró su salida de hoy; revisá su asistencia.')
+        setMostrarEscaner(false)
+      } else if (aplicacion === 'activar' && resultado.membresia_confirmada?.can_check_in) {
         setAvisoEscaneo('Pago confirmado. Escaneá el QR para registrar la asistencia.')
         setMostrarEscaner(true)
         window.requestAnimationFrame(() => escanerRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }))
@@ -69,9 +76,9 @@ export function RecepcionEntrenadorPage() {
     }} />}
     </div>
     <section className="card space-y-3 p-5">
-      <label className="block">Buscar cliente<input className="input mt-1" value={busqueda} onChange={(event) => { setBusqueda(event.target.value); setCliente(null); setPago(null) }} placeholder="Nombre o correo" /></label>
+      <label className="block">Buscar cliente<input className="input mt-1" value={busqueda} onChange={(event) => { setBusqueda(event.target.value); setCliente(null); setPago(null); setAvisoEscaneo('') }} placeholder="Nombre o correo" /></label>
       {buscar.isError && <p role="alert">No se pudo buscar. Inténtalo de nuevo.</p>}
-      {busqueda.trim().length >= 2 && buscar.data?.results.map((item) => <button type="button" className="btn-secondary mr-2" key={item.id} onClick={() => { setCliente(item); setPago(null); setPagina(1) }}>{item.nombre}</button>)}
+      {busqueda.trim().length >= 2 && buscar.data?.results.map((item) => <button type="button" className="btn-secondary mr-2" key={item.id} onClick={() => { setCliente(item); setPago(null); setPagina(1); setAvisoEscaneo('') }}>{item.nombre}</button>)}
       {busqueda.trim().length >= 2 && !buscar.isLoading && buscar.data?.results.length === 0 && <p>No se encontraron clientes.</p>}
     </section>
     {cliente && <section className="card space-y-3 p-5">

@@ -1,5 +1,16 @@
 # Operación Y Desarrollo
 
+## Pago después de un QR bloqueado
+
+Si un cliente escanea y su acceso se bloquea por la membresía, se conserva el
+intento durante 15 minutos y únicamente para ese día en Costa Rica. Si un
+entrenador o administrador registra dentro de ese plazo un pago que activa la
+membresía, se registra la asistencia y se habilita el entrenamiento sin otro
+escaneo. Se reutiliza una asistencia abierta y no se reabre una ya cerrada.
+Si no existe un intento válido, el pago no registra asistencia: el cliente debe
+escanear de nuevo. Un pago aplicado solo a deuda no activa este mecanismo.
+El cambio requiere la migración de asistencia 0009 antes de publicar el backend.
+
 ## Preparación local aislada
 
 `gymhub.settings_piloto_local` fija la base a `gymhub/.piloto_privado/piloto.sqlite3` y los archivos a `gymhub/.piloto_privado/media`, usa correo y caché en memoria y desactiva demostración, Resend y las claves de IA. El broker de Celery es local en memoria. Esta configuración usa una clave de desarrollo conocida: **no desplegarla ni exponerla públicamente**. El directorio privado persiste en el equipo, está excluido de Git y debe tener permisos restringidos; no sustituye respaldos ni es representativo de PostgreSQL o de una prueba de carga.
