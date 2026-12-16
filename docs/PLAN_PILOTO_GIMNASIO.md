@@ -2,6 +2,24 @@
 
 Documento de trabajo. Las cantidades y metas son propuestas para validar con el gimnasio, no capacidades certificadas ni funciones ya implementadas.
 
+## Actualización verificada — 16 de diciembre de 2026
+
+Esta actualización prevalece sobre las reglas y resultados históricos posteriores:
+
+- El commit `3ea7c48` está desplegado. Un QR bloqueado por membresía puede registrar la asistencia al confirmar un pago que activa la membresía, siempre que el escaneo sea del mismo día y tenga como máximo 15 minutos. Sin intento válido se requiere volver a escanear; una salida registrada no se reabre. No se ha hecho una prueba integral interactiva con pago en producción.
+- La suite completa de backend pasó con 550 pruebas; también pasaron las pruebas dirigidas de interfaz y la compilación. El recorrido QR, pago y entrenamiento se verificó en una copia PostgreSQL aislada. No equivale a una prueba de carga.
+- El respaldo privado anterior al último despliegue se restauró en PostgreSQL 17 aislado y sin red, limitado al esquema `public`; se pudieron consultar migraciones, perfiles y pagos. La restauración completa falló porque PostgreSQL local no dispone de la extensión `supabase_vault`. Siguen pendientes la recuperación de medios y una restauración integral compatible con Supabase; no se alteró la base de producción.
+- Una consulta de solo lectura confirmó tres entrenadores y diez clientes ficticios activos, cuatro planes activos de muestra y nueve cobros ficticios (cuatro pagados y cinco pendientes). No son pagos reales.
+- La misma consulta confirmó para Derian un borrador de cuatro días, 38 ejercicios y 36 entradas con imagen; no está publicado. La membresía personal de ₡12.500 iniciada el 10 de diciembre tiene un cobro vencido y ningún pago registrado. No se cambió ni se pagó durante esta verificación.
+- En la consulta inicial, las dos entradas sin imagen, video ni catálogo eran **curl de pierna** del martes y **máquina de abdominales ABS FIT PRO** del miércoles. Posteriormente se agregó un video al curl. El video de ABS FIT PRO no tiene reproducción confirmada: no asociarlo como demostración verificada hasta comprobarlo. Antes de publicar la rutina personal, revisar las referencias restantes y su presentación.
+- El inicio de sesión público responde, pero todavía falta ensayar en producción las pantallas y el recorrido integral de las tres funciones con cuentas de muestra. No se ha establecido una capacidad máxima de usuarios.
+- El 16 de diciembre se añadió al borrador personal el video de NASM para **curl de pierna sentado**, tras ensayarlo en una restauración PostgreSQL aislada y crear un respaldo reciente. El comando dejó el plan en `draft`; la comprobación posterior confirmó 38 ejercicios, ningún pago personal y el cobro vencido intacto. La referencia de ABS FIT PRO sigue pendiente por discrepancia de equipo y reproducción.
+
+### Referencias de video investigadas
+
+- Curl de pierna sentado: se asoció [NASM — Seated Leg Curl](https://www.youtube.com/watch?v=_2Kd0d-JEUM) al borrador. [Vitar Club — Curl femoral sentado](https://www.youtube.com/watch?v=POgzKaM92X4) permanece como alternativa. La aplicación muestra un enlace externo a YouTube si el reproductor integrado falla; no se ha comprobado que la reproducción integrada funcione en el navegador del cliente.
+- ABS FIT PRO: la [ficha de Fitbarz](https://fitbarz.com.gt/producto/maquina-de-abdomen-abs-fit-pro/) enlaza [este video](https://www.youtube.com/watch?v=Ev8mPMMPM3A), pero describe una máquina **con asiento**, mientras Derian confirmó uso **de rodillas**. [Esta demostración de Ab Coaster](https://www.youtube.com/watch?v=060ts6jlLbQ) usa rodilleras, pero no está comprobado que sea la misma máquina. No sustituir la referencia específica ni cargarla en la rutina hasta confirmar el equipo y la reproducción del video.
+
 ## Estado vigente — 14 de diciembre de 2026
 
 Esta sección prevalece sobre los estados históricos que aparecen más abajo:
