@@ -797,7 +797,10 @@ class TrainingPlanViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'], url_path='publish')
     def publish(self, request, pk=None):
         plan = self.get_object()
-        assert_member_training_eligible(plan.member)
+        # La prescripción puede quedar lista antes del cobro. El cliente sigue
+        # sujeto a membresía vigente y asistencia para consultar o entrenar.
+        if not plan.member.is_active or not plan.member.user.is_active:
+            raise PermissionDenied('Activa el perfil del cliente antes de publicar su rutina.')
         assert_plan_editable(plan)
         days = plan.workout_days.prefetch_related('exercises').all()
         if not days:

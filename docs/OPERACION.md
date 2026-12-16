@@ -2,6 +2,12 @@
 
 ## Pago después de un QR bloqueado
 
+Un entrenador asignado o la administración puede dejar publicada una rutina
+de un perfil activo aunque su membresía siga pendiente. Publicar no crea pagos
+ni asistencias: el cliente continúa sujeto a membresía vigente y entrada abierta
+para consultar y ejecutar ejercicios. Los perfiles desactivados no admiten esta
+publicación.
+
 Si un cliente escanea y su acceso se bloquea por la membresía, se conserva el
 intento durante 15 minutos y únicamente para ese día en Costa Rica. Si un
 entrenador o administrador registra dentro de ese plazo un pago que activa la

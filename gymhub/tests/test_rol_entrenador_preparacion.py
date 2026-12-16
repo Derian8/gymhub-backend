@@ -169,7 +169,9 @@ def test_entrenador_crea_borrador_con_dia_y_ejercicio(member_profile):
     assert cliente.patch(f"/api/plans/{plan.data['id']}/", {'name': 'Borrador'}, format='json').status_code == 200
     assert cliente.patch(f"/api/workout-days/{dia.data['id']}/", {'name': 'Día actualizado'}, format='json').status_code == 200
     assert cliente.patch(f"/api/exercises/{ejercicio.data['id']}/", {'rest_seconds': 90}, format='json').status_code == 200
-    assert cliente.post(f"/api/plans/{plan.data['id']}/publish/", {}, format='json').status_code == 403
+    publicacion = cliente.post(f"/api/plans/{plan.data['id']}/publish/", {}, format='json')
+    assert publicacion.status_code == 200, publicacion.data
+    assert publicacion.data['status'] == 'active'
     cliente.credentials(HTTP_AUTHORIZATION=f'Bearer {RefreshToken.for_user(member_profile.user).access_token}')
     assert cliente.get('/api/plans/').status_code == 403
     assert cliente.get('/api/workout-days/').status_code == 403
@@ -177,11 +179,7 @@ def test_entrenador_crea_borrador_con_dia_y_ejercicio(member_profile):
     cliente.credentials(HTTP_AUTHORIZATION=f'Bearer {RefreshToken.for_user(entrenador).access_token}')
     member_profile.trainer_asignado = None
     member_profile.save(update_fields=['trainer_asignado'])
-    assert cliente.post('/api/exercises/', {
-        'workout_day': dia.data['id'], 'catalogo_ejercicio': catalogo.id,
-        'name': 'Remo', 'muscle_group': 'back', 'exercise_type': 'strength',
-        'sets': 4, 'reps_range': '8-10', 'rest_seconds': 120,
-    }, format='json').status_code in (403, 404)
+    assert cliente.get(f"/api/plans/{plan.data['id']}/").status_code == 404
 
 
 @pytest.mark.django_db
