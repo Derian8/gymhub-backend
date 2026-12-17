@@ -175,6 +175,7 @@ Para un despliegue real con HTTPS, no reutilices sin cambios el `.env.prod.examp
 - `python manage.py restablecer_demo --yes`: solo con `DEBUG=True` y `DEMO_HABILITADO=True` en desarrollo; recrea trainer1/member1 y elimina demos numeradas adicionales. En producción se rechaza antes de escribir.
 - `python manage.py seed_data --clear`: solo con `DEBUG=True` y `DEMO_HABILITADO=True` en desarrollo; fuera de ese entorno se rechaza antes de borrar datos.
 - `python manage.py reiniciar_simulacro --yes`: solo con `DEBUG=True` y `DEMO_HABILITADO=True` en desarrollo; la acción web de reinicio permanece deshabilitada.
+- `python manage.py diversificar_rutinas_muestra --correo-dueno CORREO`: vista previa sin cambios. `--aplicar` solo opera sobre los tres clientes ficticios esperados sin actividad, activa variantes existentes y conserva los planes anteriores; si la muestra ya se diversificó, se rechaza sin sobrescribirla.
 - `python manage.py reemplazar_rutinas_interval_timer --confirmar-borrado`: elimina rutinas y plantillas de entrenamiento, sesiones e historial de ejercicios; conserva el catálogo multimedia y planes vacíos archivados que sostienen datos nutricionales, y carga cuatro plantillas de ejemplo con 3×10–12 y descanso de 60 s.
 - `./deploy-supabase-vercel.sh --dry-run`: muestra el flujo de publicación sin modificar Supabase ni Vercel.
 - `./deploy-supabase-vercel.sh`: migra y audita Supabase, despliega backend y frontend en Vercel y valida sus rewrites desde el dominio público.
