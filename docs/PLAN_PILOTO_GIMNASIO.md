@@ -2,6 +2,14 @@
 
 Documento de trabajo. Las cantidades y metas son propuestas para validar con el gimnasio, no capacidades certificadas ni funciones ya implementadas.
 
+## Comprobación aislada — 17 de diciembre de 2026
+
+- Se restauró una copia privada del esquema `public` en PostgreSQL 17 temporal, sin conexión de red, y se sirvió el backend con dos procesos Gunicorn y cuatro hilos por proceso. No se enviaron solicitudes de carga a producción ni se registraron pagos o asistencias. La copia no incluye la extensión `supabase_vault`, medios ni los últimos ajustes del plan personal.
+- Con cuatro cuentas ficticias de cliente, tres de entrenador y una de dueño, las rutas de planes, clientes asignados y resumen administrativo respondieron 200 en el control inicial. A 1, 5 y 10 clientes virtuales más tres operadores, cinco rondas devolvieron 20/20, 40/40 y 65/65 respuestas 200, respectivamente. Las latencias p95 medidas fueron 49, 76 y 169 ms.
+- La primera corrida de 20 clientes virtuales reutilizó cuatro cuentas de cliente en cinco rondas: obtuvo 98 respuestas 200 y 17 respuestas 429 de 115. La configuración limita a 30 solicitudes por minuto por usuario; este ensayo agotó el cupo de algunas cuentas, por lo que no se debe presentar como fallo de capacidad del servidor ni aumentar el límite sin evidencia.
+- Tras reiniciar únicamente el backend temporal, se repitió el escenario de 20 clientes virtuales y tres operadores durante tres rondas: **69/69 respuestas 200**, mediana 167 ms y p95 229 ms. Los clientes virtuales siguieron reutilizando cuatro cuentas; no representa 20 identidades distintas ni escrituras simultáneas, y no certifica capacidad de la infraestructura pública. Antes del piloto real faltan una prueba de flujos completos de QR, cobro y guía con sesiones legítimas, una medición de carga representativa en preproducción y la recuperación íntegra de medios.
+- La página pública de ingreso carga, pero permanece sin sesión. No se probó la reproducción integrada de los dos videos desde la guía del cliente ni las pantallas de dueño y entrenadores en producción. No se creó un pago real para forzar el acceso de Derian.
+
 ## Actualización verificada — 16 de diciembre de 2026
 
 Esta actualización prevalece sobre las reglas y resultados históricos posteriores:
