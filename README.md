@@ -87,9 +87,11 @@ El script aplica y audita las migraciones de Supabase, despliega el backend Verc
 y el frontend, y termina validando el dominio público contra la API de Vercel.
 Usa `--help` para omitir etapas. Render no forma parte de esta publicación.
 
-Para reconstruir las demos numeradas sin tocar cuentas reales, ejecuta primero
+Solo en desarrollo local con `DEBUG=True` y `DEMO_HABILITADO=True`, para reconstruir
+las demos numeradas sin tocar cuentas reales, ejecuta primero
 `python manage.py restablecer_demo` y confirma después con
-`python manage.py restablecer_demo --yes`.
+`python manage.py restablecer_demo --yes`. La limpieza y el reinicio del simulacro
+se rechazan fuera de ese entorno; no forman parte del piloto público.
 
 ## Desarrollo local con recarga automatica en Windows
 

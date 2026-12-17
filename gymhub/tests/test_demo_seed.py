@@ -2,10 +2,31 @@ from datetime import date
 from io import StringIO
 
 import pytest
-from django.core.management import call_command
+from django.core.management import call_command, CommandError
+from django.test import override_settings
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize('debug,demo', [(False, True), (True, False)])
+def test_comandos_demo_destructivos_rechazados_fuera_de_desarrollo(debug, demo):
+    from django.contrib.auth import get_user_model
+
+    usuario = get_user_model().objects.create_user(
+        username='cliente_preservado', email='cliente@ejemplo.invalid', password='Temporal#2026!',
+    )
+    with override_settings(DEBUG=debug, DEMO_HABILITADO=demo):
+        with pytest.raises(CommandError, match='limpieza demo'):
+            call_command('seed_data', clear=True)
+        with pytest.raises(CommandError, match='restablecimiento demo'):
+            call_command('restablecer_demo', yes=True, stdout=StringIO())
+        with pytest.raises(CommandError, match='simulacro'):
+            call_command('reiniciar_simulacro', yes=True, stdout=StringIO())
+
+    assert get_user_model().objects.filter(pk=usuario.pk).exists()
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True, DEMO_HABILITADO=True)
 def test_seed_data_creates_only_first_demo_administrator_and_member():
     from users.models import User
     from billing.models import MemberSubscription, MembershipPlan, PaymentRecord
@@ -101,6 +122,7 @@ def test_restablecer_demo_dry_run_does_not_modify_users():
 
 
 @pytest.mark.django_db
+@override_settings(DEBUG=True, DEMO_HABILITADO=True)
 def test_restablecer_demo_preserves_real_and_superusers_and_is_idempotent():
     from django.contrib.auth import get_user_model
     from attendance.models import Attendance

@@ -16,8 +16,8 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
-        if not settings.DEMO_HABILITADO:
-            raise CommandError('Configurá DEMO_HABILITADO=True en el entorno demo.')
+        if not (settings.DEBUG and settings.DEMO_HABILITADO):
+            raise CommandError('El simulacro solo se permite con DEBUG y DEMO_HABILITADO activos.')
         perfiles = perfiles_demo()
         if not perfiles:
             raise CommandError('No hay clientes demo. Revisá DEMO_CORREOS_CLIENTES y las cuentas existentes.')

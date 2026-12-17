@@ -54,10 +54,11 @@ No agregan videos ni imágenes externas sin una fuente verificada.
 
 ## Reiniciar
 
-En **Más → Ajustes → Demostración**, **Reiniciar simulacro** muestra un modal con **Cancelar** y **Reiniciar demo**, sin escribir una frase. También está disponible
+**Flujo histórico de desarrollo, no parte del piloto público.** El panel ya no está montado en el dashboard y la acción web de reinicio siempre se rechaza. Para un entorno local de demostración sigue disponible
 `python manage.py reiniciar_simulacro --yes` o
 `python manage.py poblar_demo --reiniciar --yes`. Sin `--yes`, el comando solo
-muestra la vista previa. Puede ejecutarse antes de cada presentación.
+muestra la vista previa. Los comandos requieren `DEBUG=True` y
+`DEMO_HABILITADO=True`; no deben ejecutarse contra los datos del piloto.
 
 Elimina planes, sesiones y registros técnicos, asistencias, mediciones,
 suscripciones y pagos, métodos de pago, seguimiento comercial, alertas, ausencias

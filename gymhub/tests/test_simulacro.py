@@ -23,6 +23,7 @@ from users.simulacro import GRUPO_SIMULACRO
 
 @pytest.fixture
 def simulacro(db, settings, admin_user):
+    settings.DEBUG = True
     admin_user.email = 'dacunar@ctpplatanares.ed.cr'
     admin_user.save(update_fields=['email'])
     settings.DEMO_HABILITADO = True

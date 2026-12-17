@@ -2,6 +2,7 @@ import os
 import re
 
 from django.contrib.auth import get_user_model
+from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
@@ -43,6 +44,8 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        if options['yes'] and not (settings.DEBUG and settings.DEMO_HABILITADO):
+            raise CommandError('El restablecimiento demo solo se permite con DEBUG y DEMO_HABILITADO activos.')
         User = get_user_model()
         protected_primary = User.objects.filter(
             is_superuser=True,

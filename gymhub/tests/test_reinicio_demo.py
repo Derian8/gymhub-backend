@@ -19,6 +19,7 @@ from users.demo import ReinicioEnCurso, reiniciar_demo
 
 @pytest.fixture
 def escenario(db, settings, admin_user):
+    settings.DEBUG = True
     settings.DEMO_HABILITADO = True
     settings.DEMO_CORREOS_CLIENTES = ['imasisc@ctpplatanares.ed.cr']
     settings.DEMO_CORREO_ADMINISTRADOR = admin_user.email

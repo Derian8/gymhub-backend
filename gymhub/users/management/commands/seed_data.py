@@ -4,6 +4,7 @@ Genera datos de prueba para el entorno de desarrollo/testing.
 """
 import os
 from datetime import date, timedelta
+from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 from django.db import transaction
@@ -26,6 +27,8 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        if options['clear'] and not (settings.DEBUG and settings.DEMO_HABILITADO):
+            raise CommandError('La limpieza demo solo se permite con DEBUG y DEMO_HABILITADO activos.')
         self.trainer_password = options.get('trainer_password')
         self.member_password = options.get('member_password')
         if not self.trainer_password or not self.member_password:

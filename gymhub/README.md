@@ -159,7 +159,9 @@ Para probar Gemini en un demo, crea una API key en [Google AI Studio](https://ai
 
 El panel de agentes usa llamadas de funciones permitidas sobre métricas agregadas del gimnasio. Las herramientas no envían nombres ni correos, y no pueden editar pagos, membresías ni rutinas. La pregunta del administrador también se envía a Google; evita incluir datos personales. Si Gemini no está disponible, el endpoint devuelve el análisis local por reglas.
 
-`seed_data` exige ambas claves. `restablecer_demo` es dry-run sin `--yes`;
+`seed_data` exige ambas claves. Su opción `--clear` y `restablecer_demo --yes`
+requieren simultáneamente `DEBUG=True` y `DEMO_HABILITADO=True`; se rechazan
+antes de escribir en cualquier otro entorno. `restablecer_demo` es dry-run sin `--yes`;
 al confirmarlo elimina demos numeradas adicionales, reconstruye trainer1/member1
 y preserva cuentas reales y superusuarios.
 
