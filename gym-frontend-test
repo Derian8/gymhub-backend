@@ -32,4 +32,4 @@ else
 fi
 
 cd "${ROOT_DIR}"
-"${DOCKER_BIN}" compose -f "${COMPOSE_FILE}" run --rm frontend-test sh -lc "${TEST_CMD}"
+"${DOCKER_BIN}" compose -f "${COMPOSE_FILE}" run --build --rm frontend-test sh -lc "${TEST_CMD}"
