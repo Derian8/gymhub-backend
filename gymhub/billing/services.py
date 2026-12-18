@@ -361,25 +361,11 @@ def mark_payment_paid(record, reference='', notes='', method='cash', recorded_by
             estado__in=['nuevo', 'en_seguimiento'],
         ).update(estado='resuelto', administrador=recorded_by)
 
-    # Solo un escaneo presencial reciente puede convertirse en asistencia;
-    # pagar por sí solo no implica que el cliente haya llegado al gimnasio.
+    # El pago no sustituye el escaneo posterior de asistencia.
+    # Se conserva el campo de respuesta para clientes anteriores.
     record.asistencia_automatica = None
-    if (
-        aplicacion == 'activar' and subscription and recorded_by
-        and recorded_by.is_active and (recorded_by.is_staff or recorded_by.role == 'trainer')
-        and membership_access(schedule.member)['allowed']
-    ):
-        from attendance.ingreso_pendiente import resolver_ingreso_pendiente
-        record.asistencia_automatica = resolver_ingreso_pendiente(
-            schedule.member, vigencia=timedelta(minutes=15), ahora=now,
-        )
-        if record.asistencia_automatica['estado'] == 'registrada':
-            from users.audit import registrar_auditoria
-            registrar_auditoria(
-                recorded_by, 'asistencia_automatica_pago', 'Attendance',
-                record.asistencia_automatica['asistencia_id'],
-                details={'pago_id': record.pk, 'cliente_id': schedule.member_id},
-            )
+    from attendance.models import IngresoPendienteQr
+    IngresoPendienteQr.objects.filter(cliente=schedule.member).delete()
 
     from .correos import encolar_comprobante
     if enviar_comprobante:

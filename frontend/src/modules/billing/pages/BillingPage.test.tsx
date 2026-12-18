@@ -363,26 +363,24 @@ describe('BillingPage', () => {
     expect(getByLabelText('Ruta actual')).toHaveTextContent('Escaneá el QR para registrar la asistencia')
   })
 
-  it('confirma asistencia automática y no vuelve al escáner', () => {
+  it('exige nuevo escaneo aunque una respuesta anterior incluya asistencia automática', () => {
     tieneCobroPendiente = true
     markPaymentAsPaidMock.mockImplementation((_datos, opciones) => opciones.onSuccess({
       membresia_confirmada: { can_check_in: true }, asistencia_automatica: { estado: 'registrada', asistencia_id: 42 },
     }))
-    const { getByTestId, getByLabelText, getByText } = renderWithProviders(<><BillingPage /><RutaActual /></>, { route: '/billing?member=15' })
+    const { getByTestId, getByLabelText } = renderWithProviders(<><BillingPage /><RutaActual /></>, { route: '/billing?member=15' })
     fireEvent.click(getByTestId('mark-paid-2'))
-    expect(getByLabelText('Ruta actual')).toHaveTextContent('/billing?member=15')
-    expect(getByText('Pago confirmado. La asistencia está registrada y los ejercicios están habilitados.')).toBeInTheDocument()
+    expect(getByLabelText('Ruta actual')).toHaveTextContent('/attendance')
   })
 
-  it('no solicita un nuevo escaneo si ya se registró una salida', () => {
+  it('remite a recepción después del pago incluso con un estado heredado de salida', () => {
     tieneCobroPendiente = true
     markPaymentAsPaidMock.mockImplementation((_datos, opciones) => opciones.onSuccess({
       membresia_confirmada: { can_check_in: true }, asistencia_automatica: { estado: 'salida_registrada', asistencia_id: 42 },
     }))
-    const { getByTestId, getByLabelText, getByText } = renderWithProviders(<><BillingPage /><RutaActual /></>, { route: '/billing?member=15' })
+    const { getByTestId, getByLabelText } = renderWithProviders(<><BillingPage /><RutaActual /></>, { route: '/billing?member=15' })
     fireEvent.click(getByTestId('mark-paid-2'))
-    expect(getByLabelText('Ruta actual')).toHaveTextContent('/billing?member=15')
-    expect(getByText(/ya registró su salida de hoy/)).toBeInTheDocument()
+    expect(getByLabelText('Ruta actual')).toHaveTextContent('/attendance')
   })
 
   it('no redirige al escáner cuando solo se salda deuda anterior', () => {

@@ -2,6 +2,10 @@
 
 Documento de trabajo. Las cantidades y metas son propuestas para validar con el gimnasio, no capacidades certificadas ni funciones ya implementadas.
 
+## Regla de acceso acordada — 18 de diciembre de 2026
+
+Un QR bloqueado por falta de pago no registra asistencia ni queda autorizado para registrarla al cobrar. El entrenador confirma el pago que activa la membresía y vuelve a escanear el QR; solo entonces se registra la entrada y se habilitan los ejercicios. Un pago de deuda anterior no sustituye la membresía vigente ni la asistencia. Una entrada ya registrada hoy no se duplica y una salida no se reabre. Esta regla sustituye la asistencia automática de los estados históricos de este documento. El cambio de código requiere despliegue y recorrido autenticado en el dominio público antes de considerarse verificado allí.
+
 ## Comprobación aislada — 17 de diciembre de 2026
 
 - Cierre operativo posterior: `seed_data` ahora se rechaza con `DEBUG=False` incluso sin `--clear`, antes de modificar cuentas. `gym-smoke` se limita al simulacro local y rechaza el backend público y `--prod --seed`; la documentación de release deja de presentarlo como validación del piloto. Pasaron 18 pruebas dirigidas de datos demo y reinicio. El backend se publicó sin migraciones ni cambios de frontend; `gym-connection-check` confirmó frontend, API, base, caché y rewrites. Esto no prueba los flujos autenticados.

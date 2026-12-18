@@ -331,12 +331,7 @@ export function BillingPage() {
           if (!selectedPayment) return
           markPaymentAsPaid.mutate({ id: selectedPayment.id, payload: paymentDraft }, { onSuccess: (pago) => {
             setPaymentDraft({ payment_reference: '', notes: '', method: 'cash' })
-            const estadoAsistencia = pago.asistencia_automatica?.estado
-            if (estadoAsistencia === 'registrada' || estadoAsistencia === 'existente') {
-              setAvisoAsistencia('Pago confirmado. La asistencia está registrada y los ejercicios están habilitados.')
-            } else if (estadoAsistencia === 'salida_registrada') {
-              setAvisoAsistencia('Pago confirmado. El cliente ya registró su salida de hoy; revisá su asistencia en recepción.')
-            } else if (paymentDraft.aplicacion !== 'deuda' && pago.membresia_confirmada?.can_check_in) {
+            if (paymentDraft.aplicacion !== 'deuda' && pago.membresia_confirmada?.can_check_in) {
               navigate('/attendance', { state: { mensaje: 'Pago confirmado. Escaneá el QR para registrar la asistencia.' } })
               return
             } else setAvisoAsistencia('')

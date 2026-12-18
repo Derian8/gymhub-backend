@@ -250,8 +250,8 @@ esta última opción con «Disponible como rutina libre para clientes» al edita
 rutina; las existentes permanecen privadas hasta habilitarlas explícitamente.
 La ejecución libre se guarda en el historial sin adelantar el plan asignado. Con
 una membresía vigente se exige asistencia de hoy sin salida. Si un pago con
-aplicación «activar» regulariza un acceso bloqueado, habilita los ejercicios solo
-durante ese día en Costa Rica sin repetir el QR. Pagar deuda o anticipar un cobro
+aplicación «activar» regulariza un acceso bloqueado, se debe escanear de nuevo el
+QR para registrar la asistencia antes de habilitar los ejercicios. Pagar deuda o anticipar un cobro
 con acceso ya vigente no sustituye la asistencia. La migración `attendance.0008`
 crea `permisos_entrenamiento_pago`, sin alterar pagos ni asistencias existentes.
 

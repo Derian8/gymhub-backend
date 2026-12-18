@@ -14,7 +14,7 @@ from plans.models import CatalogoEjercicio
 
 
 @pytest.mark.django_db
-def test_pago_tras_escaneo_registra_asistencia_y_habilita_rutina(
+def test_pago_y_nuevo_escaneo_registran_asistencia_y_habilitan_rutina(
     admin_client, member_client, member_profile, membership_plan,
 ):
     entrenador = get_user_model().objects.create_user(
@@ -38,12 +38,15 @@ def test_pago_tras_escaneo_registra_asistencia_y_habilita_rutina(
     assert member_client.get('/api/entrenamiento-cliente/').data['acceso_habilitado'] is False
     qr = member_client.get('/api/attendance/qr-token/').data['token']
     assert instructor.post('/api/attendance/check-in/', {'qr_token': qr}, format='json').status_code == 403
-    assert IngresoPendienteQr.objects.filter(cliente=member_profile, escaneado_por=entrenador).count() == 1
+    assert not IngresoPendienteQr.objects.filter(cliente=member_profile).exists()
     resultado = instructor.post(f'/api/payment-records/{cobro.id}/mark-paid/', {'method': 'cash'}, format='json')
     assert resultado.status_code == 200, resultado.data
-    assert resultado.data['asistencia_automatica']['estado'] == 'registrada'
+    assert resultado.data['asistencia_automatica'] is None
+    assert member_client.get('/api/entrenamiento-cliente/').data['acceso_habilitado'] is False
+    entrada = instructor.post('/api/attendance/check-in/', {'qr_token': qr}, format='json')
+    assert entrada.status_code == 201, entrada.data
     asistencia = Attendance.objects.get(member=member_profile)
-    assert resultado.data['asistencia_automatica']['asistencia_id'] == asistencia.pk
+    assert entrada.data['id'] == asistencia.pk
     assert asistencia.checked_in_by == entrenador
     assert not IngresoPendienteQr.objects.filter(cliente=member_profile).exists()
     acceso = member_client.get('/api/entrenamiento-cliente/').data

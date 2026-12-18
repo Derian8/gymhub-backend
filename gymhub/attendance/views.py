@@ -218,15 +218,9 @@ class CheckInView(APIView):
             if qr_token:
                 if access['reason'] != 'member_inactive':
                     create_qr_membership_block_alert(member, request.user, access)
-                if member.is_active and access['reason'] in (
-                    'payment_overdue', 'payment_required', 'no_membership', 'member_inactive',
-                ):
-                    IngresoPendienteQr.objects.update_or_create(
-                        cliente=member,
-                        defaults={'escaneado_por': request.user, 'escaneado_en': timezone.now()},
-                    )
-                else:
-                    IngresoPendienteQr.objects.filter(cliente=member).delete()
+                # Un QR bloqueado no queda pendiente para activarse al cobrar.
+                # La entrada requiere un nuevo escaneo tras regularizar el pago.
+                IngresoPendienteQr.objects.filter(cliente=member).delete()
                 if registro_qr and access['reason'] != 'member_inactive':
                     consumir_token_qr(registro_qr)
             return Response(

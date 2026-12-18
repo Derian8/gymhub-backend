@@ -132,8 +132,9 @@ mantienen su uso independiente.
 
 Con una membresía vigente y asistencia de hoy sin salida, «Mi entrenamiento»
 permite seguir el siguiente bloque del plan o elegir una rutina libre. Un pago
-que regulariza el acceso bloqueado habilita los ejercicios ese día sin repetir
-el QR; al día siguiente se requiere asistencia. Pagar solo deuda o anticipar un
+que regulariza el acceso bloqueado requiere volver a escanear el QR para
+registrar la asistencia; solo entonces se habilitan los ejercicios. Al día
+siguiente se requiere una nueva asistencia. Pagar solo deuda o anticipar un
 pago estando al día no sustituye la asistencia. El
 administrador habilita esta última opción con «Disponible como rutina libre para
 clientes» al editar la rutina; las existentes permanecen privadas hasta

@@ -159,10 +159,9 @@ def test_recorrido_qr_pago_asistencia_rutina_y_correo_repetible(
             'method': 'cash',
         }, format='json').status_code == 400
 
-        assert pago.data['asistencia_automatica']['estado'] == 'registrada'
+        assert pago.data['asistencia_automatica'] is None
         entrada = admin_client.post('/api/attendance/check-in/', {'qr_token': token}, format='json')
-        assert entrada.status_code == 200, entrada.data
-        assert entrada.data['entrada_ya_registrada']
+        assert entrada.status_code == 201, entrada.data
         rutina = principal.post('/api/member/ver-rutina/')
         assert rutina.status_code == 200, rutina.data
         assert rutina.data['attendance']['id'] == entrada.data['id']

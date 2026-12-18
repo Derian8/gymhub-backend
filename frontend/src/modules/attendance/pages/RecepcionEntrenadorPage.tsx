@@ -37,14 +37,7 @@ export function RecepcionEntrenadorPage() {
     mutationFn: () => billingApi.markPaymentAsPaid(pago!.id, { method: metodo, payment_reference: referencia.trim(), notes: '', aplicacion }),
     onSuccess: (resultado) => {
       actualizar()
-      const estadoAsistencia = resultado.asistencia_automatica?.estado
-      if (estadoAsistencia === 'registrada' || estadoAsistencia === 'existente') {
-        setAvisoEscaneo('Pago confirmado. La asistencia está registrada y los ejercicios están habilitados.')
-        setMostrarEscaner(false)
-      } else if (estadoAsistencia === 'salida_registrada') {
-        setAvisoEscaneo('Pago confirmado. El cliente ya registró su salida de hoy; revisá su asistencia.')
-        setMostrarEscaner(false)
-      } else if (aplicacion === 'activar' && resultado.membresia_confirmada?.can_check_in) {
+      if (aplicacion === 'activar' && resultado.membresia_confirmada?.can_check_in) {
         setAvisoEscaneo('Pago confirmado. Escaneá el QR para registrar la asistencia.')
         setMostrarEscaner(true)
         window.requestAnimationFrame(() => escanerRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }))

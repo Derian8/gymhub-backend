@@ -42,17 +42,17 @@ def pagar(recepcion, cobro, **datos):
 
 
 @pytest.mark.django_db
-def test_pago_con_escaneo_reciente_registra_asistencia_sin_duplicar(escenario):
-    recepcion, cliente, perfil, entrenador, cobro, qr = escenario
+def test_pago_con_escaneo_bloqueado_exige_nuevo_qr(escenario):
+    recepcion, cliente, perfil, _, cobro, qr = escenario
     assert escanear(recepcion, qr).status_code == 403
     assert escanear(recepcion, qr).status_code == 403
-    assert IngresoPendienteQr.objects.filter(cliente=perfil).count() == 1
+    assert not IngresoPendienteQr.objects.filter(cliente=perfil).exists()
     resultado = pagar(recepcion, cobro)
     assert resultado.status_code == 200, resultado.data
-    assert resultado.data['asistencia_automatica']['estado'] == 'registrada'
-    asistencia = Attendance.objects.get(member=perfil)
-    assert asistencia.checked_in_by == entrenador
-    assert resultado.data['asistencia_automatica']['asistencia_id'] == asistencia.pk
+    assert resultado.data['asistencia_automatica'] is None
+    assert not Attendance.objects.filter(member=perfil).exists()
+    assert cliente.get('/api/entrenamiento-cliente/').data['acceso_habilitado'] is False
+    assert escanear(recepcion, qr).status_code == 201
     assert cliente.get('/api/entrenamiento-cliente/').data['acceso_habilitado'] is True
     assert not IngresoPendienteQr.objects.filter(cliente=perfil).exists()
     assert pagar(recepcion, cobro).status_code == 400
@@ -64,7 +64,7 @@ def test_pago_sin_escaneo_no_inventa_asistencia(escenario):
     recepcion, cliente, perfil, _, cobro, _ = escenario
     resultado = pagar(recepcion, cobro)
     assert resultado.status_code == 200
-    assert resultado.data['asistencia_automatica']['estado'] == 'sin_ingreso_pendiente'
+    assert resultado.data['asistencia_automatica'] is None
     assert not Attendance.objects.filter(member=perfil).exists()
     assert cliente.get('/api/entrenamiento-cliente/').data['motivo'] == 'asistencia_requerida'
 
@@ -81,7 +81,7 @@ def test_escaneo_de_cliente_desactivado_no_genera_ingreso(escenario):
 
 
 @pytest.mark.django_db
-def test_atraso_mayor_a_30_dias_registra_ingreso_si_el_perfil_sigue_activo(escenario):
+def test_atraso_mayor_a_30_dias_tambien_exige_nuevo_qr(escenario):
     recepcion, cliente, perfil, _, cobro, qr = escenario
     membresia = cobro.schedule.subscription
     membresia.current_period_end = timezone.localdate() - timedelta(days=31)
@@ -90,10 +90,12 @@ def test_atraso_mayor_a_30_dias_registra_ingreso_si_el_perfil_sigue_activo(escen
     bloqueo = escanear(recepcion, qr)
     assert bloqueo.status_code == 403
     assert bloqueo.data['reason'] == 'member_inactive'
-    assert IngresoPendienteQr.objects.filter(cliente=perfil).exists()
+    assert not IngresoPendienteQr.objects.filter(cliente=perfil).exists()
     resultado = pagar(recepcion, cobro)
     assert resultado.status_code == 200, resultado.data
-    assert resultado.data['asistencia_automatica']['estado'] == 'registrada'
+    assert resultado.data['asistencia_automatica'] is None
+    assert cliente.get('/api/entrenamiento-cliente/').data['acceso_habilitado'] is False
+    assert escanear(recepcion, qr).status_code == 201
     assert cliente.get('/api/entrenamiento-cliente/').data['acceso_habilitado'] is True
 
 
@@ -106,7 +108,7 @@ def test_pago_tras_vencer_plazo_exige_nuevo_qr(escenario):
     with freeze_time(momento + timedelta(minutes=16)):
         resultado = pagar(recepcion, cobro)
         assert resultado.status_code == 200
-        assert resultado.data['asistencia_automatica']['estado'] == 'ingreso_vencido'
+        assert resultado.data['asistencia_automatica'] is None
         assert not Attendance.objects.filter(member=perfil).exists()
         assert cliente.get('/api/entrenamiento-cliente/').data['acceso_habilitado'] is False
         assert escanear(recepcion, qr).status_code == 201
@@ -124,26 +126,27 @@ def test_pagar_deuda_sola_no_registra_asistencia(escenario):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(('salida', 'estado'), [(False, 'existente'), (True, 'salida_registrada')])
-def test_pago_respeta_asistencia_existente_y_salida(escenario, salida, estado):
+@pytest.mark.parametrize('salida', [False, True])
+def test_pago_respeta_asistencia_existente_y_salida(escenario, salida):
     recepcion, cliente, perfil, _, cobro, qr = escenario
     asistencia = Attendance.objects.create(member=perfil, check_out_time=timezone.now() if salida else None)
     assert escanear(recepcion, qr).status_code == 403
     resultado = pagar(recepcion, cobro)
     assert resultado.status_code == 200
-    assert resultado.data['asistencia_automatica'] == {'estado': estado, 'asistencia_id': asistencia.pk}
+    assert resultado.data['asistencia_automatica'] is None
     assert Attendance.objects.filter(member=perfil).count() == 1
     assert cliente.get('/api/entrenamiento-cliente/').data['acceso_habilitado'] is (not salida)
 
 
 @pytest.mark.django_db
-def test_fallo_de_asistencia_revierte_el_pago_y_conserva_escaneo(escenario):
-    recepcion, _, perfil, _, cobro, qr = escenario
+def test_pago_no_depende_de_crear_asistencia(escenario):
+    recepcion, _, perfil, entrenador, cobro, qr = escenario
     assert escanear(recepcion, qr).status_code == 403
+    IngresoPendienteQr.objects.create(cliente=perfil, escaneado_por=entrenador)
     with patch('attendance.ingreso_pendiente.Attendance.objects.create', side_effect=RuntimeError('fallo de prueba')):
-        with pytest.raises(RuntimeError, match='fallo de prueba'):
-            pagar(recepcion, cobro)
+        resultado = pagar(recepcion, cobro)
+    assert resultado.status_code == 200
     cobro.refresh_from_db()
-    assert cobro.status != 'paid'
-    assert IngresoPendienteQr.objects.filter(cliente=perfil).exists()
+    assert cobro.status == 'paid'
+    assert not IngresoPendienteQr.objects.filter(cliente=perfil).exists()
     assert not Attendance.objects.filter(member=perfil).exists()
