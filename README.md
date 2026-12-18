@@ -69,8 +69,9 @@ Antes de usar esta versión, aplica la migración `attendance.0007` y actualiza 
 El panel administrativo prioriza clientes al día, cartera de pagos, clientes sin rutina y rutinas que vencen en 14 días. La asignación rápida publica plantillas para clientes elegibles y programa la siguiente rutina sin interrumpir la vigente.
    Para un arranque de producción local usa `./gym-start --prod`.
 5. Usa `./gym-log` para seguir logs en tiempo real.
-6. Ejecuta `./gym-smoke` para validar el MVP con usuarios demo y endpoints reales.
-   Usa `./gym-smoke --write` únicamente donde se permitan escrituras de prueba.
+6. Ejecuta `./gym-connection-check` para verificar el despliegue público sin modificar datos.
+   `./gym-smoke` conserva la validación del simulacro histórico solo para desarrollo local;
+   no demuestra el flujo actual del piloto. `--write` crea datos de prueba.
 7. Usa `./gym-stop` para detener los contenedores sin borrar volúmenes.
 8. Usa `./gym-frontend-test` para correr Vitest del frontend dentro del contenedor dedicado `frontend-test`, sin depender de `frontend/node_modules` del host.
 9. Usa `./gym-connection-check` para validar conexión pública de frontend, backend, base de datos, cache y rewrites de Vercel.

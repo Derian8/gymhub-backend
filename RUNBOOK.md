@@ -16,6 +16,7 @@ cp .env.example .env
 # Edita .env con DATABASE_URL o DB_* de Supabase antes de levantar servicios.
 ./gym-start
 docker compose exec backend python manage.py migrate
+# Solo en desarrollo (DEBUG=True), con una base aislada sin datos reales:
 docker compose exec backend python manage.py seed_data
 ```
 
@@ -23,7 +24,7 @@ docker compose exec backend python manage.py seed_data
 ```bash
 cp .env.prod.example .env
 ./gym-start --prod
-./gym-smoke --prod --seed
+curl -fsS http://localhost:8000/health/ready/
 ```
 
 ## Staging Real
@@ -37,11 +38,11 @@ Antes de desplegar un staging accesible por internet:
 - confirma persistencia real para `MEDIA_ROOT` y acceso a `/media/charts/`
 
 ## Credenciales Demo Y Seed
-- El entorno demo debe reconstruirse con `docker compose exec backend python manage.py seed_data`.
+- Solo en desarrollo (`DEBUG=True`) y contra una base aislada se pueden cargar datos históricos de simulacro con `docker compose exec backend python manage.py seed_data`. En producción el comando se rechaza incluso sin `--clear`.
 - El seed oficial deja solo `trainer1@gymhub.com` y `member1@gymhub.com` como cuentas demo.
 - Para limpiar demos antiguos sin tocar usuarios reales, primero revisa candidatos con `docker compose exec backend python manage.py prune_demo_users` y luego confirma con `docker compose exec backend python manage.py prune_demo_users --yes`.
 - Las credenciales oficiales de demo deben documentarse junto al despliegue final o en un secreto compartido del equipo. No deben quedar hardcodeadas en documentación pública.
-- Si el entorno requiere datos limpios, recrea base de datos y vuelve a correr `seed_data` antes de QA o demos.
+- Para QA del simulacro usa una base desechable de desarrollo; no recrees ni cargues datos demo en la base del piloto.
 
 ## Logs
 ```bash
@@ -84,10 +85,9 @@ Ejecuta en este orden:
 2. Frontend tests: `./gym-frontend-test`
 3. Frontend build: `docker compose exec frontend npm run build`
 4. Playwright: `docker compose exec frontend npm run test:e2e`
-5. Smoke dev o prod local: `./gym-smoke --seed` o `./gym-smoke --prod --seed`
-6. Conexión pública Vercel/Supabase: `./gym-connection-check`
-7. Smoke contra backend desplegado: `BACKEND_URL=https://proyectoappgym-backend.vercel.app ./gym-smoke`
-8. QA manual sobre todas las rutas de [`docs/MVP_FUNCIONAL.md`](/mnt/c/dev/proyectos/proyectoappgym/docs/MVP_FUNCIONAL.md)
+5. Conexión pública Vercel/Supabase sin escrituras: `./gym-connection-check`
+6. QA funcional con cuentas de prueba autorizadas: pago, QR/asistencia, acceso y guía de ejercicios. No uses `gym-smoke` como gate del piloto: conserva rutas y cuentas del simulacro anterior y solo acepta backend local.
+7. QA manual sobre las rutas vigentes de [`docs/MVP_FUNCIONAL.md`](/mnt/c/dev/proyectos/proyectoappgym/docs/MVP_FUNCIONAL.md)
 
 ## Diagnóstico De Conexión
 ```bash

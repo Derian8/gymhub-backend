@@ -47,7 +47,7 @@ QR repetida de la asistencia del día devuelve HTTP 200 y `entrada_ya_registrada
 la primera devuelve HTTP 201. Ambas verifican el estado actual de la membresía.
 
 
-> Flujo recomendado: usa la orquestación de raíz del repositorio con `./gym-start`, `./gym-start --prod`, `./gym-smoke`, `./gym-log` y `./gym-stop`. Este README conserva los comandos directos del backend solo para tareas puntuales dentro del servicio `backend`.
+> Flujo recomendado: usa la orquestación de raíz del repositorio con `./gym-start`, `./gym-start --prod`, `./gym-connection-check`, `./gym-log` y `./gym-stop`. `./gym-smoke` permanece solo para el simulacro histórico en desarrollo local.
 
 Para desplegar Supabase y los proyectos de Vercel desde la raíz, usa primero
 `./deploy-supabase-vercel.sh --dry-run` y luego `./deploy-supabase-vercel.sh`.
@@ -65,15 +65,15 @@ cp ../.env.example ../.env
 # o para producción local
 ../gym-start --prod
 
-# 3. Migraciones y seed data
+# 3. Migraciones; seed data solo en desarrollo con DEBUG=True y base aislada
 docker compose exec backend python manage.py migrate
 docker compose exec backend python manage.py seed_data
 
 # 4. Crear superusuario (opcional)
 docker compose exec backend python manage.py createsuperuser
 
-# 5. Validar MVP
-../gym-smoke --seed
+# 5. Validar despliegue público sin escrituras
+../gym-connection-check
 ```
 
 ## Endpoints principales
@@ -159,8 +159,8 @@ Para probar Gemini en un demo, crea una API key en [Google AI Studio](https://ai
 
 El panel de agentes usa llamadas de funciones permitidas sobre métricas agregadas del gimnasio. Las herramientas no envían nombres ni correos, y no pueden editar pagos, membresías ni rutinas. La pregunta del administrador también se envía a Google; evita incluir datos personales. Si Gemini no está disponible, el endpoint devuelve el análisis local por reglas.
 
-`seed_data` exige ambas claves. Su opción `--clear` y `restablecer_demo --yes`
-requieren simultáneamente `DEBUG=True` y `DEMO_HABILITADO=True`; se rechazan
+`seed_data` exige ambas claves y `DEBUG=True` incluso sin `--clear`. Su opción
+`--clear` y `restablecer_demo --yes` requieren además `DEMO_HABILITADO=True`; se rechazan
 antes de escribir en cualquier otro entorno. `restablecer_demo` es dry-run sin `--yes`;
 al confirmarlo elimina demos numeradas adicionales, reconstruye trainer1/member1
 y preserva cuentas reales y superusuarios.

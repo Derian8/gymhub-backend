@@ -15,8 +15,8 @@
 - Frontend tests: `./gym-frontend-test`
 - Frontend build: `docker compose exec frontend npm run build`
 - Playwright: `docker compose exec frontend npm run test:e2e`
-- Smoke dev: `./gym-smoke --seed`
-- Smoke prod local: `./gym-smoke --prod --seed`
+- Salud pública sin escrituras: `./gym-connection-check`
+- Validación funcional del piloto: probar con cuentas de prueba autorizadas los flujos de pago, QR/asistencia y guía; no usar `gym-smoke` como criterio de release, pues valida el simulacro anterior.
 - QA manual: recorrer todas las rutas de [`MVP_FUNCIONAL.md`](/mnt/c/dev/proyectos/proyectoappgym/docs/MVP_FUNCIONAL.md)
 - Cobertura mínima objetivo: backend 80%, frontend 75%, sin módulos MVP por debajo de 70%
 
@@ -25,7 +25,7 @@
 - Producción local: `./gym-start --prod`
 - Revisar salud de `frontend`, `backend`, `redis`, `celery` y `celerybeat`.
 - Revisar conectividad del backend hacia Supabase PostgreSQL.
-- Confirmar que `seed_data` y `createsuperuser` funcionan si el entorno lo requiere.
+- Confirmar que `createsuperuser` funciona si el entorno lo requiere. `seed_data` solo corresponde al desarrollo con `DEBUG=True`.
 
 ## Flujo Funcional Mínimo
 - Login trainer y member.

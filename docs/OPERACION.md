@@ -152,7 +152,7 @@ Para un arranque de producción local:
 ```bash
 cp .env.prod.example .env
 ./gym-start --prod
-./gym-smoke --prod --seed
+curl -fsS http://localhost:8000/health/ready/
 ```
 
 Para un despliegue real con HTTPS, no reutilices sin cambios el `.env.prod.example` local:
@@ -168,12 +168,13 @@ Para un despliegue real con HTTPS, no reutilices sin cambios el `.env.prod.examp
 - `./gym-start --prod`: levanta el stack con backend en Gunicorn y frontend estático servido por Nginx.
 - `./gym-stop`: detiene los contenedores preservando volúmenes.
 - `./gym-log [servicios...]`: sigue logs de todos los servicios o solo de los indicados.
-- `./gym-smoke`: valida login y endpoints críticos de `trainer` y `member`.
-- `./gym-smoke --seed`: recarga datos demo antes de ejecutar la validación.
-- `./gym-smoke --write`: habilita mutaciones; sin esta bandera no crea sesiones ni blacklists de logout.
+- `./gym-connection-check`: verifica frontend, backend, autenticación same-origin, base de datos, caché y rewrites públicos sin cambiar datos.
+- `./gym-smoke`: validación histórica del simulacro, solo contra backend local de desarrollo; no es criterio de release del piloto.
+- `./gym-smoke --seed`: recrea datos demo solo en desarrollo (`DEBUG=True`); nunca en el stack `--prod`.
+- `./gym-smoke --write`: muta datos locales de prueba; no usar contra producción.
 - `python manage.py restablecer_demo`: muestra el inventario demo sin modificarlo.
 - `python manage.py restablecer_demo --yes`: solo con `DEBUG=True` y `DEMO_HABILITADO=True` en desarrollo; recrea trainer1/member1 y elimina demos numeradas adicionales. En producción se rechaza antes de escribir.
-- `python manage.py seed_data --clear`: solo con `DEBUG=True` y `DEMO_HABILITADO=True` en desarrollo; fuera de ese entorno se rechaza antes de borrar datos.
+- `python manage.py seed_data`: solo con `DEBUG=True` en desarrollo; incluso sin `--clear` se rechaza en producción antes de cambiar datos. `--clear` exige además `DEMO_HABILITADO=True`.
 - `python manage.py reiniciar_simulacro --yes`: solo con `DEBUG=True` y `DEMO_HABILITADO=True` en desarrollo; la acción web de reinicio permanece deshabilitada.
 - `python manage.py diversificar_rutinas_muestra --correo-dueno CORREO`: vista previa sin cambios. `--aplicar` solo opera sobre los tres clientes ficticios esperados sin actividad, activa variantes existentes y conserva los planes anteriores; si la muestra ya se diversificó, se rechaza sin sobrescribirla.
 - `python manage.py reemplazar_rutinas_interval_timer --confirmar-borrado`: elimina rutinas y plantillas de entrenamiento, sesiones e historial de ejercicios; conserva el catálogo multimedia y planes vacíos archivados que sostienen datos nutricionales, y carga cuatro plantillas de ejemplo con 3×10–12 y descanso de 60 s.
@@ -210,7 +211,7 @@ cd frontend && npm run test:e2e
 La configuración de pruebas usa [`gymhub/gymhub/settings_test.py`](/mnt/c/dev/proyectos/proyectoappgym/gymhub/gymhub/settings_test.py), base de datos separada, caché en memoria y Celery en modo eager.
 
 Para E2E con Playwright:
-- levanta el stack y carga datos demo con `./gym-smoke --seed` o `./gym-smoke --prod --seed`
+- usa un entorno aislado de desarrollo con `DEBUG=True` y datos demo; no cargues el simulacro en producción
 - ejecuta `cd frontend && npm run test:e2e`
 - si necesitas navegador visible, usa `cd frontend && npm run test:e2e:headed`
 

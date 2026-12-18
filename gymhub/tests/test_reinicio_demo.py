@@ -5,6 +5,7 @@ import pytest
 from django.core.management import call_command
 from django.db import OperationalError
 from django.db.models.deletion import ProtectedError
+from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -187,6 +188,7 @@ def test_lista_demo_no_incluye_staff_ni_cuentas_legacy(admin_client, escenario, 
 
 
 @pytest.mark.django_db
+@override_settings(DEBUG=True)
 def test_seed_no_duplica_historial_al_repetir():
     opciones = {
         'trainer_password': 'Clave-Trainer#2026!',

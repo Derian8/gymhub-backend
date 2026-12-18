@@ -15,7 +15,7 @@ def test_comandos_demo_destructivos_rechazados_fuera_de_desarrollo(debug, demo):
         username='cliente_preservado', email='cliente@ejemplo.invalid', password='Temporal#2026!',
     )
     with override_settings(DEBUG=debug, DEMO_HABILITADO=demo):
-        with pytest.raises(CommandError, match='limpieza demo'):
+        with pytest.raises(CommandError, match='seed_data|limpieza demo'):
             call_command('seed_data', clear=True)
         with pytest.raises(CommandError, match='restablecimiento demo'):
             call_command('restablecer_demo', yes=True, stdout=StringIO())
@@ -23,6 +23,26 @@ def test_comandos_demo_destructivos_rechazados_fuera_de_desarrollo(debug, demo):
             call_command('reiniciar_simulacro', yes=True, stdout=StringIO())
 
     assert get_user_model().objects.filter(pk=usuario.pk).exists()
+
+
+@pytest.mark.django_db
+def test_seed_data_sin_clear_rechazado_en_produccion_antes_de_modificar_usuarios():
+    from django.contrib.auth import get_user_model
+
+    User = get_user_model()
+    usuario = User.objects.create_user(
+        username='trainer1', email='trainer1@gymhub.com', password='ClaveAnterior#2026!',
+    )
+    with override_settings(DEBUG=False, DEMO_HABILITADO=True):
+        with pytest.raises(CommandError, match='DEBUG=True'):
+            call_command(
+                'seed_data', trainer_password='ClaveNueva#2026!',
+                member_password='ClaveMember#2026!', stdout=StringIO(),
+            )
+
+    usuario.refresh_from_db()
+    assert usuario.check_password('ClaveAnterior#2026!')
+    assert not User.objects.filter(email='member1@gymhub.com').exists()
 
 
 @pytest.mark.django_db

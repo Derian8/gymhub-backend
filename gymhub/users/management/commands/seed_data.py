@@ -27,6 +27,8 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        if not settings.DEBUG:
+            raise CommandError('seed_data solo se permite con DEBUG=True en desarrollo.')
         if options['clear'] and not (settings.DEBUG and settings.DEMO_HABILITADO):
             raise CommandError('La limpieza demo solo se permite con DEBUG y DEMO_HABILITADO activos.')
         self.trainer_password = options.get('trainer_password')

@@ -32,6 +32,22 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+case "$BACKEND_URL" in
+  http://localhost:*|http://127.0.0.1:*) ;;
+  *)
+    echo "gym-smoke usa cuentas del simulacro y solo se permite contra un backend local." >&2
+    echo "Para el piloto publicado ejecuta ./gym-connection-check." >&2
+    exit 2
+    ;;
+esac
+
+if [[ $SEED_DATA -eq 1 && ${#COMPOSE_ARGS[@]} -gt 0 ]]; then
+  echo "--seed requiere DEBUG=True y no está disponible con el stack --prod." >&2
+  exit 2
+fi
+
+echo "Nota: gym-smoke comprueba el simulacro histórico local, no el flujo actual del piloto." >&2
+
 for bin in curl python3; do
   if ! command -v "$bin" >/dev/null 2>&1; then
     echo "Falta dependencia requerida: $bin" >&2
