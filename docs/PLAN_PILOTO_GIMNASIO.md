@@ -4,7 +4,12 @@ Documento de trabajo. Las cantidades y metas son propuestas para validar con el 
 
 ## Regla de acceso acordada — 18 de diciembre de 2026
 
-Un QR bloqueado por falta de pago no registra asistencia ni queda autorizado para registrarla al cobrar. El entrenador confirma el pago que activa la membresía y vuelve a escanear el QR; solo entonces se registra la entrada y se habilitan los ejercicios. Un pago de deuda anterior no sustituye la membresía vigente ni la asistencia. Una entrada ya registrada hoy no se duplica y una salida no se reabre. Esta regla sustituye la asistencia automática de los estados históricos de este documento. El cambio de código requiere despliegue y recorrido autenticado en el dominio público antes de considerarse verificado allí.
+Un QR bloqueado por falta de pago no registra asistencia ni queda autorizado para registrarla al cobrar. El entrenador confirma el pago que activa la membresía y vuelve a escanear el QR; solo entonces se registra la entrada y se habilitan los ejercicios. Un pago de deuda anterior no sustituye la membresía vigente ni la asistencia. Una entrada ya registrada hoy no se duplica y una salida no se reabre. Esta regla sustituye la asistencia automática de los estados históricos de este documento.
+
+## Verificación de publicación — 19 de diciembre de 2026
+
+- El cambio del segundo escaneo quedó publicado en frontend y backend sin migraciones. Las pruebas dirigidas pasaron (15 backend, 24 frontend) y la compilación pasó. La comprobación pública confirmó frontend, API, base, caché y rewrites; el bundle servido contiene el mensaje de volver a escanear y ya no contiene el mensaje de asistencia automática.
+- Esto **no** verifica el flujo autenticado en producción. No se registró un pago artificial ni se alteró la cuenta de Derian para forzar la prueba. Las credenciales de las cuentas ficticias no están disponibles para esta sesión. El próximo ensayo debe utilizar una cuenta de prueba controlada: QR bloqueado → pago → ausencia de asistencia todavía → segundo QR → asistencia única → guía habilitada. Comprobar también pago de deuda y salida registrada.
 
 ## Comprobación aislada — 17 de diciembre de 2026
 
