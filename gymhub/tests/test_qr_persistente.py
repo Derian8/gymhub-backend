@@ -55,9 +55,11 @@ def test_qr_fijo_funciona_sin_cache_y_no_duplica_entrada(member_profile, admin_u
     administrador.force_authenticate(admin_user)
     entrada = administrador.post('/api/attendance/check-in/', {'qr_token': token})
     assert entrada.status_code == 201
+    assert entrada.data['is_manual_override'] is False
     repetida = administrador.post('/api/attendance/check-in/', {'qr_token': token})
     assert repetida.status_code == 200
     assert repetida.data['entrada_ya_registrada'] is True
+    assert repetida.data['is_manual_override'] is False
     assert Attendance.objects.filter(member=member_profile).count() == 1
     with freeze_time(timezone.now() + timedelta(days=1)):
         assert cliente.get('/api/attendance/qr-token/').data['token'] == token

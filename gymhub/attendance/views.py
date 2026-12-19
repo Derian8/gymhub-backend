@@ -286,7 +286,7 @@ class CheckInView(APIView):
             member=member,
             gym_class=gym_class,
             checked_in_by=request.user,
-            is_manual_override=True,
+            is_manual_override=not bool(qr_token),
             es_excepcion_comercial=commercial_override,
             motivo_excepcion=override_reason if commercial_override else '',
             attendance_date=today,
